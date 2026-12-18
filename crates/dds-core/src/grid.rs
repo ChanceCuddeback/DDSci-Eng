@@ -14,6 +14,15 @@ pub fn linspace(start: f64, end: f64, n: usize) -> Vec<f64> {
     }
 }
 
+/// `n` points from `10^start` to `10^end`, evenly spaced in log10, inclusive
+/// (like `np.logspace` and MATLAB's `logspace`).
+pub fn logspace(start: f64, end: f64, n: usize) -> Vec<f64> {
+    linspace(start, end, n)
+        .into_iter()
+        .map(|e| 10f64.powf(e))
+        .collect()
+}
+
 /// Points from `start` up to (not including) `end` with spacing `step` (like `np.arange`).
 ///
 /// # Panics
@@ -45,6 +54,14 @@ mod tests {
         assert_relative_eq!(v[0], 0.0);
         assert_relative_eq!(v[10], 1.0);
         assert_relative_eq!(v[3], 0.3, epsilon = 1e-12);
+    }
+
+    #[test]
+    fn logspace_decades() {
+        let v = logspace(-1.0, 2.0, 4);
+        for (got, want) in v.iter().zip([0.1, 1.0, 10.0, 100.0]) {
+            assert_relative_eq!(*got, want, max_relative = 1e-14);
+        }
     }
 
     #[test]

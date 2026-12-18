@@ -8,19 +8,23 @@ reusable Rust library plus one example package per chapter.
 ```
 crates/
   dds/            umbrella crate: re-exports everything behind Cargo features
-  dds-core/       Mat type (faer), errors, grids, image + .mat I/O, expm/solve/inv/rank
+  dds-core/       Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
+                  expm/solve/inv/rank
   dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
   dds-spectral/   Ch 2: FFT/IFFT, PSD, fftfreq, spectral derivative
   dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum
   dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
-                  Lyapunov/Gramians, c2d (ZOH), lsim
+                  Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
+                  (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm
   dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs (DMD/SINDy/ERA to come)
-  dds-plot/       Figure grids of line plots and matrix images (plotters)
+  dds-plot/       Figure grids of line plots (linear/log axes) and matrix images (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
   ch01-svd/       svd_image_compression, rsvd_comparison, optimal_threshold
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
-                  lqg_cart_pendulum, sensor_selection
+                  lqg_cart_pendulum, sensor_selection (8.7); cruise_control (8.1);
+                  bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
+                  lqg_robustness (8.8)
   ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
@@ -50,6 +54,8 @@ cargo run -p ch01-svd --bin optimal_threshold
 cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
 cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
 cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
+cargo run -p ch08-control --bin bode_spring_mass      # Figs 8.23–8.25, ss2tf/tf2ss
+cargo run -p ch08-control --bin lqg_robustness        # Doyle 1978: LQR vs LQG margins
 cargo run -p ch08-cartpole-app --release          # interactive cart-pendulum (egui)
 ```
 

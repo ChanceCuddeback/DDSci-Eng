@@ -39,7 +39,7 @@ pub mod prelude {
     pub use dds_core::prelude::*;
 
     #[cfg(feature = "control")]
-    pub use dds_control::{StateSpace, lqe, lqr, lsim, place};
+    pub use dds_control::{StateSpace, TransferFunction, bode, lqe, lqr, lsim, margins, place};
     #[cfg(feature = "decomp")]
     pub use dds_decomp::{Pca, RsvdOptions, Svd, randomized_svd};
     #[cfg(feature = "dynamics")]
