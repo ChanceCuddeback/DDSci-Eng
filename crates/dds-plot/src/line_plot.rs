@@ -121,6 +121,8 @@ pub struct LinePlot {
     pub y_label: Option<String>,
     /// Data series, drawn in order.
     pub series: Vec<Series>,
+    /// Logarithmic x axis.
+    pub log_x: bool,
     /// Logarithmic y axis.
     pub log_y: bool,
     /// Fixed x range; `None` fits the data.
@@ -159,6 +161,13 @@ impl LinePlot {
         self
     }
 
+    /// Logarithmic x axis (like `semilogx`, used for Bode plots). Points with
+    /// non-positive x are dropped.
+    pub fn log_x(mut self, on: bool) -> Self {
+        self.log_x = on;
+        self
+    }
+
     /// Logarithmic y axis (like `semilogy`). Non-positive values are dropped.
     pub fn log_y(mut self, on: bool) -> Self {
         self.log_y = on;
@@ -177,12 +186,16 @@ impl LinePlot {
         self
     }
 
-    fn data_bounds(&self, positive_only: bool) -> ((f64, f64), (f64, f64)) {
+    fn keep(&self, x: f64, y: f64) -> bool {
+        x.is_finite() && y.is_finite() && (!self.log_x || x > 0.0) && (!self.log_y || y > 0.0)
+    }
+
+    fn data_bounds(&self) -> ((f64, f64), (f64, f64)) {
         let mut xb = (f64::INFINITY, f64::NEG_INFINITY);
         let mut yb = (f64::INFINITY, f64::NEG_INFINITY);
         for s in &self.series {
             for (&x, &y) in s.x.iter().zip(&s.y) {
-                if !x.is_finite() || !y.is_finite() || (positive_only && y <= 0.0) {
+                if !self.keep(x, y) {
                     continue;
                 }
                 xb = (xb.0.min(x), xb.1.max(x));
@@ -206,26 +219,36 @@ impl LinePlot {
     }
 
     pub(crate) fn draw<DB: DrawingBackend>(&self, area: &DrawingArea<DB, Shift>) -> Result<()> {
-        let (xb, yb) = self.data_bounds(self.log_y);
-        let (x0, x1) = self.x_range.unwrap_or(xb);
-        if self.log_y {
-            let (y0, y1) = self.y_range.unwrap_or((yb.0 * 0.8, yb.1 * 1.25));
-            self.draw_with(area, x0..x1, (y0..y1).log_scale())
+        let (xb, yb) = self.data_bounds();
+        let x = self.x_range.unwrap_or(xb);
+        let y = self.y_range.unwrap_or(if self.log_y {
+            (yb.0 * 0.8, yb.1 * 1.25)
         } else {
             let pad = 0.05 * (yb.1 - yb.0);
-            let (y0, y1) = self.y_range.unwrap_or((yb.0 - pad, yb.1 + pad));
-            self.draw_with(area, x0..x1, y0..y1)
+            (yb.0 - pad, yb.1 + pad)
+        });
+        let (xr, yr) = (x.0..x.1, y.0..y.1);
+        // Ticks within round-off of zero (e.g. -0.4 + 2 * 0.2) print as "0".
+        let spans = ((x.1 - x.0).abs(), (y.1 - y.0).abs());
+        match (self.log_x, self.log_y) {
+            (false, false) => self.draw_with(area, xr, yr, spans),
+            (false, true) => self.draw_with(area, xr, yr.log_scale(), spans),
+            (true, false) => self.draw_with(area, xr.log_scale(), yr, spans),
+            (true, true) => self.draw_with(area, xr.log_scale(), yr.log_scale(), spans),
         }
     }
 
-    fn draw_with<DB, Y>(
+    fn draw_with<DB, X, Y>(
         &self,
         area: &DrawingArea<DB, Shift>,
-        x: std::ops::Range<f64>,
+        x: X,
         y: Y,
+        (x_span, y_span): (f64, f64),
     ) -> Result<()>
     where
         DB: DrawingBackend,
+        X: AsRangedCoord<Value = f64>,
+        X::CoordDescType: ValueFormatter<f64>,
         Y: AsRangedCoord<Value = f64>,
         Y::CoordDescType: ValueFormatter<f64>,
     {
@@ -238,10 +261,12 @@ impl LinePlot {
             builder.caption(t, ("sans-serif", 22));
         }
         let mut chart = builder.build_cartesian_2d(x, y).map_err(draw_err)?;
+        let x_fmt = |v: &f64| tick(snap_zero(*v, x_span));
+        let y_fmt = |v: &f64| tick(snap_zero(*v, y_span));
         let mut mesh = chart.configure_mesh();
         mesh.light_line_style(RGBColor(235, 235, 235))
-            .x_label_formatter(&|v| tick(*v))
-            .y_label_formatter(&|v| tick(*v));
+            .x_label_formatter(&x_fmt)
+            .y_label_formatter(&y_fmt);
         if let Some(l) = &self.x_label {
             mesh.x_desc(l);
         }
@@ -256,7 +281,7 @@ impl LinePlot {
             let pts =
                 s.x.iter()
                     .zip(&s.y)
-                    .filter(|(x, y)| x.is_finite() && y.is_finite() && (!self.log_y || **y > 0.0))
+                    .filter(|&(&x, &y)| self.keep(x, y))
                     .map(|(&x, &y)| (x, y));
             let anno = match s.style {
                 SeriesStyle::Line { width } => chart
@@ -301,6 +326,11 @@ impl LinePlot {
 
 /// Compact tick label: integers without a decimal point, otherwise up to 3 decimals
 /// (or scientific notation for very small/large magnitudes).
+/// `0` for values that are only round-off relative to the axis `span`.
+fn snap_zero(v: f64, span: f64) -> f64 {
+    if v.abs() <= 1e-9 * span { 0.0 } else { v }
+}
+
 fn tick(v: f64) -> String {
     let a = v.abs();
     if v == 0.0 {
@@ -317,7 +347,7 @@ fn tick(v: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::tick;
+    use super::{snap_zero, tick};
 
     #[test]
     fn tick_labels() {
@@ -326,5 +356,7 @@ mod tests {
         assert_eq!(tick(0.1 + 0.2), "0.3");
         assert_eq!(tick(-2.5), "-2.5");
         assert_eq!(tick(1e-5), "1e-5");
+        assert_eq!(tick(snap_zero(-0.4 + 2.0 * 0.2, 1.8)), "0");
+        assert_eq!(tick(snap_zero(1e-5, 1e-4)), "1e-5");
     }
 }

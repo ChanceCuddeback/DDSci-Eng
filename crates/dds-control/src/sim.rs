@@ -95,9 +95,71 @@ pub fn lsim(sys: &StateSpace, u: MatRef<'_>, dt: f64, x0: &[f64]) -> Result<Lsim
     Ok(LsimResult { y, x })
 }
 
+/// Unit-step response to input `input` over `n` samples spaced `dt`, from rest
+/// (like MATLAB's `step`).
+///
+/// # Errors
+///
+/// [`Error::Dimension`] if `input` is out of range.
+pub fn step(sys: &StateSpace, input: usize, dt: f64, n: usize) -> Result<LsimResult> {
+    check_input(sys, input)?;
+    let u = Mat::from_fn(sys.n_inputs(), n, |i, _| if i == input { 1.0 } else { 0.0 });
+    lsim(sys, u.as_ref(), dt, &vec![0.0; sys.n_states()])
+}
+
+/// Unit-impulse response to input `input` over `n` samples spaced `dt` (like
+/// MATLAB's `impulse`).
+///
+/// An impulse `δ(t)` moves the state instantly to `x(0⁺) = B e_input`, after
+/// which the system evolves freely, so this is exact at the samples; the `D δ(t)`
+/// term of a model with feedthrough is not representable and is left out.
+///
+/// # Errors
+///
+/// [`Error::Dimension`] if `input` is out of range.
+pub fn impulse(sys: &StateSpace, input: usize, dt: f64, n: usize) -> Result<LsimResult> {
+    check_input(sys, input)?;
+    let x0: Vec<f64> = (0..sys.n_states()).map(|i| sys.b[(i, input)]).collect();
+    let free = StateSpace {
+        d: Mat::zeros(sys.n_outputs(), sys.n_inputs()),
+        ..sys.clone()
+    };
+    lsim(&free, Mat::zeros(sys.n_inputs(), n).as_ref(), dt, &x0)
+}
+
+fn check_input(sys: &StateSpace, input: usize) -> Result<()> {
+    if input < sys.n_inputs() {
+        Ok(())
+    } else {
+        Err(Error::Dimension(format!(
+            "input {input} out of range for a system with {} inputs",
+            sys.n_inputs()
+        )))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn impulse_is_derivative_of_step() {
+        // G = 1/(s+2): step = (1 − e^{−2t})/2, impulse = e^{−2t}.
+        let sys = StateSpace::new(
+            Mat::from_fn(1, 1, |_, _| -2.0),
+            Mat::from_fn(1, 1, |_, _| 1.0),
+            Mat::from_fn(1, 1, |_, _| 1.0),
+            Mat::zeros(1, 1),
+        )
+        .unwrap();
+        let (dt, n) = (0.01, 101);
+        let s = step(&sys, 0, dt, n).unwrap().output(0);
+        let h = impulse(&sys, 0, dt, n).unwrap().output(0);
+        let t: f64 = 1.0;
+        assert!((s[100] - 0.5 * (1.0 - (-2.0 * t).exp())).abs() < 1e-12);
+        assert!((h[100] - (-2.0 * t).exp()).abs() < 1e-12);
+        assert!(step(&sys, 1, dt, n).is_err());
+    }
 
     #[test]
     fn first_order_step_response() {
