@@ -9,9 +9,12 @@ license.workspace = true
 [dependencies]
 dds-core.workspace = true
 dds-decomp.workspace = true
+dds-control.workspace = true
 
 [dev-dependencies]
 approx.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
 
 [lints]
 workspace = true

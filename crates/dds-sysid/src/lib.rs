@@ -2,9 +2,15 @@
 //!
 //! * [`hankel`]: block-Hankel matrices for delay embedding, HAVOK and ERA.
 //! * [`shift_pair`]: split snapshots into `X = [x₀ … x_{m−1}]` and `X' = [x₁ … x_m]`.
+//! * [`era`](mod@era): the eigensystem realization algorithm ([`era()`]) and
+//!   observer/Kalman filter identification ([`okid`]) (Sec. 9.3).
 //!
 //! Planned: exact DMD (modes, eigenvalues, amplitudes), DMD with control, `SINDy`
-//! (sequentially thresholded least squares + polynomial library), ERA, OKID, HAVOK.
+//! (sequentially thresholded least squares + polynomial library), HAVOK.
+
+pub mod era;
+
+pub use era::{Era, era, okid};
 
 use dds_core::{Mat, MatRef};
 
