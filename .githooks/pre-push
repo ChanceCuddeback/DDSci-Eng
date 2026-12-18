@@ -1,0 +1,14 @@
+#!/bin/sh
+# Refuse direct pushes to main and dev: they change only through pull requests.
+# GitHub enforces this server-side only for public repos or with GitHub Pro, so
+# this hook is the local guard. Bypass in an emergency: git push --no-verify
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/main | refs/heads/dev)
+            echo "pre-push: direct pushes to ${remote_ref#refs/heads/} are blocked." >&2
+            echo "          Push a feature branch and open a PR (see CONTRIBUTING.md)." >&2
+            exit 1
+            ;;
+    esac
+done
+exit 0

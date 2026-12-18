@@ -8,9 +8,19 @@
 | `dev` | Integration: where finished work collects | Pull requests from feature branches |
 | `feature/<topic>` | One piece of work, e.g. `feature/ch09-era`, `fix/lqe-dims` | Your commits; branch off `dev` |
 
-Both `main` and `dev` are protected on GitHub: no direct pushes, no force
-pushes, no deletion, and the `fmt`, `clippy` and `test` CI checks must pass
-before a pull request can merge.
+`main` and `dev` are meant to be protected: no direct pushes, no force pushes,
+no deletion, and the `fmt`, `clippy` and `test` CI checks must pass before a
+pull request can merge. The rules are in
+[`.github/rulesets/protect-main-dev.json`](.github/rulesets/protect-main-dev.json).
+
+GitHub only enforces rulesets on private repos with GitHub Pro (or on public
+repos). Until then, the guard is local: run `pixi run install-hooks` once per
+clone to enable [`.githooks/pre-push`](.githooks/pre-push), which refuses direct
+pushes to `main` and `dev`. To turn on server-side enforcement later:
+
+```sh
+gh api -X POST repos/ChanceCuddeback/DDSci-Eng/rulesets --input .github/rulesets/protect-main-dev.json
+```
 
 ## Day to day
 
