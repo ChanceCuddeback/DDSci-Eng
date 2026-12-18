@@ -1,13 +1,41 @@
 #!/bin/sh
-# Refuse direct pushes to main and dev: they change only through pull requests.
-# GitHub enforces this server-side only for public repos or with GitHub Pro, so
-# this hook is the local guard. Bypass in an emergency: git push --no-verify
+# Local guards run on every `git push`. Bypass in an emergency: git push --no-verify
+#
+# 1. Refuse direct pushes to main and dev: they change only through pull
+#    requests. GitHub enforces this server-side only for public repos or with
+#    GitHub Pro, so this hook is the local guard.
+# 2. Refuse to push a feature branch that does not contain the latest dev.
+#    Merging dev first means conflicts are found locally, CI tests what will
+#    actually land, and a branch stacked on a squash-merged PR is brought back
+#    in line with dev before it is pushed again.
+
+remote="$1"
+zero=0000000000000000000000000000000000000000
+
+# Fetch dev once, up front. Offline, fall back to the last-fetched copy.
+if ! git fetch --quiet "$remote" "+refs/heads/dev:refs/remotes/$remote/dev" 2>/dev/null; then
+    echo "pre-push: could not fetch $remote/dev; checking against the last-fetched copy." >&2
+fi
+dev_sha=$(git rev-parse --verify --quiet "refs/remotes/$remote/dev")
+
 while read -r local_ref local_sha remote_ref remote_sha; do
     case "$remote_ref" in
         refs/heads/main | refs/heads/dev)
             echo "pre-push: direct pushes to ${remote_ref#refs/heads/} are blocked." >&2
             echo "          Push a feature branch and open a PR (see CONTRIBUTING.md)." >&2
             exit 1
+            ;;
+        refs/heads/*)
+            # Deleting a branch, or no dev on this remote: nothing to check.
+            [ "$local_sha" = "$zero" ] && continue
+            [ -z "$dev_sha" ] && continue
+            if ! git merge-base --is-ancestor "$dev_sha" "$local_sha"; then
+                branch=${remote_ref#refs/heads/}
+                echo "pre-push: $branch does not contain the latest $remote/dev." >&2
+                echo "          Merge it first, then push again:" >&2
+                echo "              git merge $remote/dev" >&2
+                exit 1
+            fi
             ;;
     esac
 done
