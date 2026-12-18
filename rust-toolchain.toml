@@ -1,0 +1,6 @@
+# Pin the toolchain so local runs and CI see the same compiler and clippy lints.
+# Bump deliberately (then fix any new lints); MSRV stays `rust-version` in Cargo.toml.
+[toolchain]
+channel = "1.96"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

@@ -117,3 +117,8 @@ let x10 = svd.reconstruct(10);
 3. Write figures to `dds_examples::output_path("chNN", "name.png")`.
 4. Optional: add `py/chNN_*_reference.py` exporting `.npy` arrays, add it to the
    `export-ref` task in `pixi.toml`, and compare in an `#[ignore]` test.
+
+## Workflow
+
+Branches (`main` / `dev` / `feature/*`), CI and the lint policy are described in
+[CONTRIBUTING.md](CONTRIBUTING.md). Run `pixi run ci` before pushing.
