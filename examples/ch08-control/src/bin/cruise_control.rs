@@ -47,7 +47,7 @@ fn main() -> anyhow::Result<()> {
                 .title("Open-loop vs. closed-loop cruise control (Fig. 8.5)")
                 .x_label("Time")
                 .y_label("Speed")
-                .y_range(0.0, 80.0)
+                .y_range(-15.0, 75.0)
                 .series(
                     Series::line(&[0.0, 10.0], &[wr, wr])
                         .dashed()
