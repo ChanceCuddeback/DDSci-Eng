@@ -21,6 +21,7 @@ examples/
   ch01-svd/       svd_image_compression, rsvd_comparison, optimal_threshold
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
                   lqg_cart_pendulum, sensor_selection
+  ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -49,6 +50,7 @@ cargo run -p ch01-svd --bin optimal_threshold
 cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
 cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
 cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
+cargo run -p ch08-cartpole-app --release          # interactive cart-pendulum (egui)
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
