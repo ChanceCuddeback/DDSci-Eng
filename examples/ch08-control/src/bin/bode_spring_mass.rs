@@ -48,7 +48,7 @@ fn main() -> anyhow::Result<()> {
         pk.omega,
         1.5f64.sqrt()
     );
-    println!("‖G‖∞ (Hamiltonian bisection) = {:.6}", hinf_norm(&r)?);
+    println!("‖G‖∞ (Hamiltonian two-step method) = {:.6}", hinf_norm(&r)?);
 
     // Fig. 8.23
     let b = bode(&g, &omega);
