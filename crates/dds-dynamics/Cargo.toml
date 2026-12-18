@@ -1,0 +1,13 @@
+[package]
+name = "dds-dynamics"
+description = "ODE integration and benchmark dynamical systems (Lorenz, pendulum, cart-pole)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dds-core.workspace = true
+
+[dev-dependencies]
+approx.workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "dds-sysid"
+description = "System identification: DMD, SINDy, ERA/OKID (Brunton & Kutz, Ch. 7 & 9)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dds-core.workspace = true
+dds-decomp.workspace = true
+
+[dev-dependencies]
+approx.workspace = true

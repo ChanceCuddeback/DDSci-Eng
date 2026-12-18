@@ -1,0 +1,103 @@
+# dds: Data-Driven Science & Engineering in Rust
+
+Working through Brunton & Kutz, *Data-Driven Science and Engineering*, as a
+reusable Rust library plus one example package per chapter.
+
+## Layout
+
+```
+crates/
+  dds/            umbrella crate: re-exports everything behind Cargo features
+  dds-core/       Mat type (faer), errors, linspace/meshgrid, image <-> matrix, rank/stacking
+  dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
+  dds-spectral/   Ch 2: FFT/IFFT, PSD, fftfreq, spectral derivative
+  dds-dynamics/   RK4 integration; Lorenz, pendulum, cart-pendulum
+  dds-control/    Ch 8: StateSpace, ctrb/obsv, controllability/observability/stability
+  dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs (DMD/SINDy/ERA to come)
+  dds-plot/       Figure grids of line plots and matrix images (plotters)
+examples/
+  common/         paths (data/, output/) and timing helpers for the examples
+  ch01-svd/       svd_image_compression, rsvd_comparison, optimal_threshold
+reference/
+  databook_python/  git submodule: the book's Python notebooks and DATA/
+py/               Python scripts that export reference arrays (.npy) for comparison tests
+pixi.toml         Python environment for the notebooks and reference scripts
+data/             extra datasets of your own (not committed)
+output/           generated figures and reference arrays (not committed)
+```
+
+Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sysid`; everything else
+depends only on `dds-core`; `dds` depends on all of them.
+
+## Setup
+
+```sh
+git clone --recurse-submodules <this repo>     # or: git submodule update --init
+pixi install                                   # Python env for notebooks (optional)
+```
+
+## Running
+
+```sh
+cargo test --workspace
+cargo run -p ch01-svd --bin svd_image_compression   # -> output/ch01/*.png
+cargo run -p ch01-svd --bin rsvd_comparison
+cargo run -p ch01-svd --bin optimal_threshold
+```
+
+Examples read the book's data from the submodule (`dds_examples::data_path`).
+Without it, the Chapter 1 image examples fall back to a synthetic image.
+
+## Comparing against the Python reference
+
+```sh
+pixi run notebook                              # browse the reference notebooks in Jupyter
+pixi run run-notebook reference/databook_python/CH01/CH01_SEC02.ipynb   # execute one -> output/notebooks/
+pixi run test-ref                              # export .npy from py/*.py, then run ignored Rust tests
+```
+
+Tests that need the submodule or Python output are `#[ignore]`d, so plain
+`cargo test` works with neither. Environments: `default` (numpy, scipy,
+python-control, scikit-learn, ...), `extras` (librosa, tensorly) and `ml`
+(TensorFlow/Keras from PyPI): `pixi run -e ml ...`.
+
+The notebooks follow the 2019 first edition; section numbers may differ from
+the second edition. They convert images with `np.mean(A, -1)`; use
+`image_io::GrayMethod::Mean` to match.
+
+## Using it from another project
+
+```toml
+[dependencies]
+dds = { path = "../DDSci-Eng/crates/dds" }
+# or pick modules:
+dds = { path = "../DDSci-Eng/crates/dds", default-features = false, features = ["control", "dynamics"] }
+# or depend on one crate directly:
+dds-decomp = { path = "../DDSci-Eng/crates/dds-decomp" }
+```
+
+```rust
+use dds::prelude::*;
+
+let x = Mat::from_fn(100, 50, |i, j| ((i * j) as f64).sin());
+let svd = Svd::new(x.as_ref())?;
+let x10 = svd.reconstruct(10);
+```
+
+## Conventions
+
+- `Mat` is `faer::Mat<f64>` (column-major). `dds::faer` re-exports the exact faer version.
+- Snapshot/data matrices store **states as columns** (DMD, SINDy, POD), except `Pca`,
+  which takes **observations as rows** like the book's PCA section.
+- Images load as grayscale matrices in `[0, 1]`, with pixel `(row, col)` at entry `(row, col)`.
+- Library crates return `dds_core::Result`; examples use `anyhow`.
+- Dependencies are pinned to a minor version in the root `Cargo.toml`, because
+  most of them are pre-1.0 and break on minor bumps.
+
+## Adding a chapter
+
+1. Put reusable algorithms in the matching `crates/dds-*` crate, with unit tests.
+2. Create `examples/chNN-topic/` (copy `ch01-svd/Cargo.toml`), one binary per figure in `src/bin/`.
+3. Write figures to `dds_examples::output_path("chNN", "name.png")`.
+4. Optional: add `py/chNN_*_reference.py` exporting `.npy` arrays, add it to the
+   `export-ref` task in `pixi.toml`, and compare in an `#[ignore]` test.

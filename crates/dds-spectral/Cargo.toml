@@ -1,0 +1,15 @@
+[package]
+name = "dds-spectral"
+description = "Fourier analysis for data-driven science: FFT, PSD, spectral derivatives (Brunton & Kutz, Ch. 2)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dds-core.workspace = true
+rustfft.workspace = true
+num-complex.workspace = true
+
+[dev-dependencies]
+approx.workspace = true

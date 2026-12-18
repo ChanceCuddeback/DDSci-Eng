@@ -1,0 +1,16 @@
+[package]
+name = "ch01-svd"
+description = "Chapter 1 (SVD) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+
+[dev-dependencies]
+npyz.workspace = true

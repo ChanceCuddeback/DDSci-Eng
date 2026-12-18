@@ -1,0 +1,263 @@
+use plotters::coord::Shift;
+use plotters::coord::ranged1d::{AsRangedCoord, ValueFormatter};
+use plotters::prelude::*;
+
+use crate::{PALETTE, Result, draw_err};
+
+/// How a [`Series`] is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SeriesStyle {
+    Line { width: u32 },
+    Points { size: u32 },
+}
+
+/// One `(x, y)` data series.
+#[derive(Clone, Debug)]
+pub struct Series {
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+    pub label: Option<String>,
+    pub color: Option<RGBColor>,
+    pub style: SeriesStyle,
+}
+
+impl Series {
+    /// Solid line through the points.
+    pub fn line(x: &[f64], y: &[f64]) -> Self {
+        assert_eq!(x.len(), y.len(), "x and y lengths differ");
+        Self {
+            x: x.to_vec(),
+            y: y.to_vec(),
+            label: None,
+            color: None,
+            style: SeriesStyle::Line { width: 2 },
+        }
+    }
+
+    /// Line against the index `0, 1, 2, ...` (like MATLAB's `plot(y)`).
+    pub fn indexed(y: &[f64]) -> Self {
+        let x: Vec<f64> = (0..y.len()).map(|i| i as f64).collect();
+        Self::line(&x, y)
+    }
+
+    /// Unconnected markers.
+    pub fn points(x: &[f64], y: &[f64]) -> Self {
+        Self {
+            style: SeriesStyle::Points { size: 3 },
+            ..Self::line(x, y)
+        }
+    }
+
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    pub fn color(mut self, color: RGBColor) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    pub fn width(mut self, width: u32) -> Self {
+        self.style = SeriesStyle::Line { width };
+        self
+    }
+}
+
+/// A 2-D line/scatter plot panel.
+#[derive(Clone, Debug, Default)]
+pub struct LinePlot {
+    pub title: Option<String>,
+    pub x_label: Option<String>,
+    pub y_label: Option<String>,
+    pub series: Vec<Series>,
+    pub log_y: bool,
+    pub x_range: Option<(f64, f64)>,
+    pub y_range: Option<(f64, f64)>,
+}
+
+impl LinePlot {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn title(mut self, t: impl Into<String>) -> Self {
+        self.title = Some(t.into());
+        self
+    }
+
+    pub fn x_label(mut self, l: impl Into<String>) -> Self {
+        self.x_label = Some(l.into());
+        self
+    }
+
+    pub fn y_label(mut self, l: impl Into<String>) -> Self {
+        self.y_label = Some(l.into());
+        self
+    }
+
+    pub fn series(mut self, s: Series) -> Self {
+        self.series.push(s);
+        self
+    }
+
+    /// Logarithmic y axis (like `semilogy`). Non-positive values are dropped.
+    pub fn log_y(mut self, on: bool) -> Self {
+        self.log_y = on;
+        self
+    }
+
+    pub fn x_range(mut self, lo: f64, hi: f64) -> Self {
+        self.x_range = Some((lo, hi));
+        self
+    }
+
+    pub fn y_range(mut self, lo: f64, hi: f64) -> Self {
+        self.y_range = Some((lo, hi));
+        self
+    }
+
+    fn data_bounds(&self, positive_only: bool) -> ((f64, f64), (f64, f64)) {
+        let mut xb = (f64::INFINITY, f64::NEG_INFINITY);
+        let mut yb = (f64::INFINITY, f64::NEG_INFINITY);
+        for s in &self.series {
+            for (&x, &y) in s.x.iter().zip(&s.y) {
+                if !x.is_finite() || !y.is_finite() || (positive_only && y <= 0.0) {
+                    continue;
+                }
+                xb = (xb.0.min(x), xb.1.max(x));
+                yb = (yb.0.min(y), yb.1.max(y));
+            }
+        }
+        let fix = |b: (f64, f64)| {
+            if !b.0.is_finite() {
+                (0.0, 1.0)
+            } else if b.0 == b.1 {
+                (b.0 - 0.5, b.1 + 0.5)
+            } else {
+                b
+            }
+        };
+        (fix(xb), fix(yb))
+    }
+
+    pub(crate) fn draw<DB: DrawingBackend>(&self, area: &DrawingArea<DB, Shift>) -> Result<()> {
+        let (xb, yb) = self.data_bounds(self.log_y);
+        let (x0, x1) = self.x_range.unwrap_or(xb);
+        if self.log_y {
+            let (y0, y1) = self.y_range.unwrap_or((yb.0 * 0.8, yb.1 * 1.25));
+            self.draw_with(area, x0..x1, (y0..y1).log_scale())
+        } else {
+            let pad = 0.05 * (yb.1 - yb.0);
+            let (y0, y1) = self.y_range.unwrap_or((yb.0 - pad, yb.1 + pad));
+            self.draw_with(area, x0..x1, y0..y1)
+        }
+    }
+
+    fn draw_with<DB, Y>(
+        &self,
+        area: &DrawingArea<DB, Shift>,
+        x: std::ops::Range<f64>,
+        y: Y,
+    ) -> Result<()>
+    where
+        DB: DrawingBackend,
+        Y: AsRangedCoord<Value = f64>,
+        Y::CoordDescType: ValueFormatter<f64>,
+    {
+        let mut builder = ChartBuilder::on(area);
+        builder
+            .margin(12)
+            .x_label_area_size(40)
+            .y_label_area_size(60);
+        if let Some(t) = &self.title {
+            builder.caption(t, ("sans-serif", 22));
+        }
+        let mut chart = builder.build_cartesian_2d(x, y).map_err(draw_err)?;
+        let mut mesh = chart.configure_mesh();
+        mesh.light_line_style(RGBColor(235, 235, 235))
+            .x_label_formatter(&|v| tick(*v))
+            .y_label_formatter(&|v| tick(*v));
+        if let Some(l) = &self.x_label {
+            mesh.x_desc(l);
+        }
+        if let Some(l) = &self.y_label {
+            mesh.y_desc(l);
+        }
+        mesh.draw().map_err(draw_err)?;
+
+        let mut any_label = false;
+        for (k, s) in self.series.iter().enumerate() {
+            let color = s.color.unwrap_or(PALETTE[k % PALETTE.len()]);
+            let pts =
+                s.x.iter()
+                    .zip(&s.y)
+                    .filter(|(x, y)| x.is_finite() && y.is_finite() && (!self.log_y || **y > 0.0))
+                    .map(|(&x, &y)| (x, y));
+            let anno = match s.style {
+                SeriesStyle::Line { width } => chart
+                    .draw_series(LineSeries::new(pts, color.stroke_width(width)))
+                    .map_err(draw_err)?,
+                SeriesStyle::Points { size } => chart
+                    .draw_series(pts.map(|p| Circle::new(p, size, color.filled())))
+                    .map_err(draw_err)?,
+            };
+            if let Some(l) = &s.label {
+                any_label = true;
+                let style = s.style;
+                anno.label(l)
+                    .legend(move |(x, y)| -> DynElement<'static, _, _> {
+                        match style {
+                            SeriesStyle::Line { .. } => {
+                                PathElement::new(vec![(x, y), (x + 20, y)], color.stroke_width(2))
+                                    .into_dyn()
+                            }
+                            SeriesStyle::Points { .. } => {
+                                Circle::new((x + 10, y), 4, color.filled()).into_dyn()
+                            }
+                        }
+                    });
+            }
+        }
+        if any_label {
+            chart
+                .configure_series_labels()
+                .background_style(WHITE.mix(0.85))
+                .border_style(BLACK)
+                .position(SeriesLabelPosition::UpperRight)
+                .draw()
+                .map_err(draw_err)?;
+        }
+        Ok(())
+    }
+}
+
+/// Compact tick label: integers without a decimal point, otherwise up to 3 decimals
+/// (or scientific notation for very small/large magnitudes).
+fn tick(v: f64) -> String {
+    let a = v.abs();
+    if v == 0.0 {
+        "0".into()
+    } else if !(1e-3..1e6).contains(&a) {
+        format!("{v:.0e}")
+    } else if v.fract() == 0.0 {
+        format!("{v:.0}")
+    } else {
+        let s = format!("{v:.3}");
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tick;
+
+    #[test]
+    fn tick_labels() {
+        assert_eq!(tick(100.0), "100");
+        assert_eq!(tick(0.01), "0.01");
+        assert_eq!(tick(0.30000000000000004), "0.3");
+        assert_eq!(tick(-2.5), "-2.5");
+        assert_eq!(tick(1e-5), "1e-5");
+    }
+}

@@ -1,0 +1,43 @@
+# Python environment for running the reference notebooks in reference/databook_python
+# and exporting reference arrays for the Rust tests. Rust itself comes from rustup.
+[workspace]
+name = "dds"
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64", "osx-arm64"]
+
+[dependencies]
+python = "3.12.*"
+numpy = "*"
+scipy = "*"
+matplotlib = "*"
+jupyterlab = "*"
+ipykernel = "*"
+nbconvert = "*"
+scikit-learn = "*"
+scikit-image = "*"
+pywavelets = "*"
+pandas = "*"
+statsmodels = "*"
+control = "*"      # python-control (Ch 8-9)
+slycot = "*"       # SLICOT wrappers used by python-control (Riccati, balanced truncation)
+
+[feature.extras.dependencies]
+librosa = "*"      # Ch 2 audio example
+tensorly = "*"     # Ch 1 tensor decomposition
+
+[feature.ml.pypi-dependencies]
+# Ch 6 neural networks. From PyPI: conda-forge has no current TensorFlow for Windows.
+tensorflow = "*"
+keras = "*"
+
+[environments]
+default = { solve-group = "default" }
+extras = { features = ["extras"], solve-group = "default" }
+ml = { features = ["ml"], solve-group = "default" }
+
+[tasks]
+notebook = { cmd = "jupyter lab --notebook-dir=reference/databook_python", description = "Browse the reference notebooks" }
+run-notebook = { cmd = "jupyter nbconvert --to notebook --execute --output-dir=output/notebooks {{ path }}", args = ["path"], description = "Execute one notebook headlessly" }
+test = { cmd = "cargo test --workspace", description = "Rust unit tests" }
+export-ref = { cmd = "python py/ch01_svd_reference.py", description = "Export reference arrays from Python for the Rust comparison tests" }
+test-ref = { cmd = "cargo test --workspace -- --ignored --nocapture", depends-on = ["export-ref"], description = "Rust tests against the book data and Python reference arrays" }

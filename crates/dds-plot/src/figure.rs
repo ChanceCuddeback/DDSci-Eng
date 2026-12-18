@@ -1,0 +1,119 @@
+use std::path::Path;
+
+use plotters::coord::Shift;
+use plotters::prelude::*;
+
+use crate::{ImagePlot, LinePlot, Result, draw_err};
+
+/// One cell of a [`Figure`].
+#[derive(Clone, Debug)]
+pub enum Panel {
+    Line(LinePlot),
+    Image(ImagePlot),
+    Empty,
+}
+
+impl From<LinePlot> for Panel {
+    fn from(p: LinePlot) -> Self {
+        Panel::Line(p)
+    }
+}
+
+impl From<ImagePlot> for Panel {
+    fn from(p: ImagePlot) -> Self {
+        Panel::Image(p)
+    }
+}
+
+/// A grid of panels, filled row by row.
+#[derive(Clone, Debug)]
+pub struct Figure {
+    rows: usize,
+    cols: usize,
+    panels: Vec<Panel>,
+    title: Option<String>,
+    /// Size of each panel in pixels.
+    panel_size: (u32, u32),
+}
+
+impl Figure {
+    pub fn new(rows: usize, cols: usize) -> Self {
+        assert!(rows > 0 && cols > 0);
+        Self {
+            rows,
+            cols,
+            panels: Vec::new(),
+            title: None,
+            panel_size: (640, 480),
+        }
+    }
+
+    /// Overall title above all panels.
+    pub fn title(mut self, t: impl Into<String>) -> Self {
+        self.title = Some(t.into());
+        self
+    }
+
+    /// Pixel size of each panel (default 640 × 480).
+    pub fn panel_size(mut self, w: u32, h: u32) -> Self {
+        self.panel_size = (w, h);
+        self
+    }
+
+    /// Append the next panel (row-major order).
+    pub fn panel(mut self, p: impl Into<Panel>) -> Self {
+        assert!(
+            self.panels.len() < self.rows * self.cols,
+            "figure grid is full"
+        );
+        self.panels.push(p.into());
+        self
+    }
+
+    fn total_size(&self) -> (u32, u32) {
+        let title_h = if self.title.is_some() { 50 } else { 0 };
+        (
+            self.panel_size.0 * self.cols as u32,
+            self.panel_size.1 * self.rows as u32 + title_h,
+        )
+    }
+
+    /// Render to `path`: `.svg` gives vector output, anything else a bitmap (PNG etc.).
+    /// Parent directories are created as needed.
+    pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref();
+        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir)?;
+        }
+        let size = self.total_size();
+        let is_svg = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        if is_svg {
+            self.render(SVGBackend::new(path, size).into_drawing_area())
+        } else {
+            self.render(BitMapBackend::new(path, size).into_drawing_area())
+        }
+    }
+
+    fn render<DB: DrawingBackend>(&self, root: DrawingArea<DB, Shift>) -> Result<()> {
+        root.fill(&WHITE).map_err(draw_err)?;
+        let body = match &self.title {
+            Some(t) => root.titled(t, ("sans-serif", 30)).map_err(draw_err)?,
+            None => root.clone(),
+        };
+        for (area, panel) in body
+            .split_evenly((self.rows, self.cols))
+            .iter()
+            .zip(&self.panels)
+        {
+            match panel {
+                Panel::Line(p) => p.draw(area)?,
+                Panel::Image(p) => p.draw(area)?,
+                Panel::Empty => {}
+            }
+        }
+        root.present().map_err(draw_err)?;
+        Ok(())
+    }
+}

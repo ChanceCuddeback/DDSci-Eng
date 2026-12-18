@@ -1,0 +1,4 @@
+[submodule "reference/databook_python"]
+	path = reference/databook_python
+	url = https://github.com/dynamicslab/databook_python.git
+	shallow = true

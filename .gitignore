@@ -1,0 +1,13 @@
+/target
+/output
+/data/*
+!/data/README.md
+
+# pixi environments (pixi.lock is committed)
+.pixi/
+*.egg-info
+__pycache__/
+.ipynb_checkpoints/
+
+# The book itself (copyrighted, 37 MB)
+/*.pdf

@@ -1,0 +1,48 @@
+//! Umbrella crate for the `dds` toolkit: depend on this one crate and pick
+//! modules with Cargo features (all on by default).
+//!
+//! | Module | Crate | Book chapter |
+//! |---|---|---|
+//! | [`core`] | `dds-core` | shared types, grids, image I/O |
+//! | `decomp` | `dds-decomp` | 1: SVD, PCA, randomized SVD |
+//! | `spectral` | `dds-spectral` | 2: FFT, PSD, spectral derivatives |
+//! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
+//! | `control` | `dds-control` | 8: state space, controllability |
+//! | `sysid` | `dds-sysid` | 7, 9: DMD, SINDy, ERA |
+//! | `plot` | `dds-plot` | figures |
+//!
+//! In another project:
+//! ```toml
+//! [dependencies]
+//! dds = { path = "../DDSci-Eng/crates/dds", default-features = false, features = ["decomp", "plot"] }
+//! ```
+
+pub use dds_core as core;
+pub use dds_core::{Error, Mat, MatRef, Result, faer};
+
+#[cfg(feature = "control")]
+pub use dds_control as control;
+#[cfg(feature = "decomp")]
+pub use dds_decomp as decomp;
+#[cfg(feature = "dynamics")]
+pub use dds_dynamics as dynamics;
+#[cfg(feature = "plot")]
+pub use dds_plot as plot;
+#[cfg(feature = "spectral")]
+pub use dds_spectral as spectral;
+#[cfg(feature = "sysid")]
+pub use dds_sysid as sysid;
+
+/// `use dds::prelude::*;` for the most common items.
+pub mod prelude {
+    pub use dds_core::prelude::*;
+
+    #[cfg(feature = "control")]
+    pub use dds_control::StateSpace;
+    #[cfg(feature = "decomp")]
+    pub use dds_decomp::{Pca, RsvdOptions, Svd, randomized_svd};
+    #[cfg(feature = "dynamics")]
+    pub use dds_dynamics::{Dynamics, rk4};
+    #[cfg(feature = "plot")]
+    pub use dds_plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+}

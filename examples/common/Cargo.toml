@@ -1,0 +1,8 @@
+[package]
+name = "dds-examples"
+description = "Helpers shared by the chapter examples (paths, timing). Not part of the library."
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]

@@ -1,0 +1,25 @@
+[package]
+name = "dds"
+description = "Data-driven science and engineering toolkit: decompositions, Fourier analysis, dynamics, control, system identification, plotting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["decomp", "spectral", "dynamics", "control", "sysid", "plot"]
+decomp = ["dep:dds-decomp"]
+spectral = ["dep:dds-spectral"]
+dynamics = ["dep:dds-dynamics"]
+control = ["dep:dds-control"]
+sysid = ["dep:dds-sysid"]
+plot = ["dep:dds-plot"]
+
+[dependencies]
+dds-core.workspace = true
+dds-decomp = { workspace = true, optional = true }
+dds-spectral = { workspace = true, optional = true }
+dds-dynamics = { workspace = true, optional = true }
+dds-control = { workspace = true, optional = true }
+dds-sysid = { workspace = true, optional = true }
+dds-plot = { workspace = true, optional = true }

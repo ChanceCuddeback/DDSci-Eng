@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "examples/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+# Internal crates
+dds = { path = "crates/dds" }
+dds-core = { path = "crates/dds-core" }
+dds-decomp = { path = "crates/dds-decomp" }
+dds-spectral = { path = "crates/dds-spectral" }
+dds-dynamics = { path = "crates/dds-dynamics" }
+dds-control = { path = "crates/dds-control" }
+dds-sysid = { path = "crates/dds-sysid" }
+dds-plot = { path = "crates/dds-plot" }
+
+# External (pinned to minor version: 0.x crates break on minor bumps)
+faer = "0.24"
+matfile = "0.5"
+npyz = "0.9"
+rustfft = "6.4"
+realfft = "3.5"
+num-complex = "0.4"
+plotters = "0.3.7"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+rand = "0.10"
+rand_distr = "0.6"
+thiserror = "2"
+anyhow = "1"
+approx = "0.7"
+
+[profile.dev]
+# Numerical code is painfully slow unoptimized; keep debug info but optimize.
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
