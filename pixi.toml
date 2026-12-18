@@ -39,5 +39,10 @@ ml = { features = ["ml"], solve-group = "default" }
 notebook = { cmd = "jupyter lab --notebook-dir=reference/databook_python", description = "Browse the reference notebooks" }
 run-notebook = { cmd = "jupyter nbconvert --to notebook --execute --output-dir=output/notebooks {{ path }}", args = ["path"], description = "Execute one notebook headlessly" }
 test = { cmd = "cargo test --workspace", description = "Rust unit tests" }
-export-ref = { cmd = "python py/ch01_svd_reference.py", description = "Export reference arrays from Python for the Rust comparison tests" }
+lint = { cmd = "cargo clippy --workspace --all-targets -- -D warnings", description = "Clippy with the workspace lint policy; warnings fail" }
+fmt = { cmd = "cargo fmt --all", description = "Format all Rust code" }
+fmt-check = { cmd = "cargo fmt --all --check", description = "Fail if any Rust code is unformatted" }
+doc = { cmd = "cargo doc --workspace --no-deps", env = { RUSTDOCFLAGS = "-D warnings" }, description = "Build API docs; warnings fail" }
+ci = { depends-on = ["fmt-check", "lint", "test", "doc"], description = "Everything CI runs: format, clippy, tests, docs" }
+export-ref = { cmd = "python py/ch01_svd_reference.py && python py/ch08_control_reference.py", description = "Export reference arrays from Python for the Rust comparison tests" }
 test-ref = { cmd = "cargo test --workspace -- --ignored --nocapture", depends-on = ["export-ref"], description = "Rust tests against the book data and Python reference arrays" }

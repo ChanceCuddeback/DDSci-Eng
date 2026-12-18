@@ -6,3 +6,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+npyz.workspace = true
+
+[lints]
+workspace = true

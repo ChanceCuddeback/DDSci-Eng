@@ -19,33 +19,34 @@ impl Trajectory {
         self.x.iter().map(|s| s[i]).collect()
     }
 
-    /// Snapshot matrix with states as **columns** (`n × N`), the layout used by DMD and SINDy.
+    /// Snapshot matrix with states as **columns** (`n × N`), the layout used by DMD and `SINDy`.
     pub fn snapshots(&self) -> Mat {
-        let n = self.x.first().map_or(0, |s| s.len());
+        let n = self.x.first().map_or(0, Vec::len);
         Mat::from_fn(n, self.x.len(), |i, k| self.x[k][i])
     }
 }
 
 /// One classical RK4 step of size `dt` with input `u` held constant over the step.
 pub fn rk4_step<D: Dynamics + ?Sized>(sys: &D, t: f64, x: &[f64], u: &[f64], dt: f64) -> Vec<f64> {
+    // out = x + h * k
+    fn axpy(out: &mut [f64], x: &[f64], h: f64, k: &[f64]) {
+        for ((o, &xi), &ki) in out.iter_mut().zip(x).zip(k) {
+            *o = xi + h * ki;
+        }
+    }
     let n = x.len();
     let (mut k1, mut k2, mut k3, mut k4) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![0.0; n]);
     let mut tmp = vec![0.0; n];
     sys.rhs(t, x, u, &mut k1);
-    for i in 0..n {
-        tmp[i] = x[i] + 0.5 * dt * k1[i];
-    }
+    axpy(&mut tmp, x, 0.5 * dt, &k1);
     sys.rhs(t + 0.5 * dt, &tmp, u, &mut k2);
-    for i in 0..n {
-        tmp[i] = x[i] + 0.5 * dt * k2[i];
-    }
+    axpy(&mut tmp, x, 0.5 * dt, &k2);
     sys.rhs(t + 0.5 * dt, &tmp, u, &mut k3);
-    for i in 0..n {
-        tmp[i] = x[i] + dt * k3[i];
-    }
+    axpy(&mut tmp, x, dt, &k3);
     sys.rhs(t + dt, &tmp, u, &mut k4);
-    (0..n)
-        .map(|i| x[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]))
+    x.iter()
+        .zip(k1.iter().zip(&k2).zip(k3.iter().zip(&k4)))
+        .map(|(xi, ((a, b), (c, d)))| xi + dt / 6.0 * (a + 2.0 * b + 2.0 * c + d))
         .collect()
 }
 
@@ -57,6 +58,10 @@ pub fn rk4<D: Dynamics + ?Sized>(sys: &D, x0: &[f64], dt: f64, steps: usize) -> 
 }
 
 /// Integrate with a feedback/feedforward input `u = policy(t, x)`, evaluated once per step.
+///
+/// # Panics
+///
+/// If `x0.len()` differs from [`Dynamics::state_dim`].
 pub fn rk4_controlled<D, P>(sys: &D, x0: &[f64], dt: f64, steps: usize, mut policy: P) -> Trajectory
 where
     D: Dynamics + ?Sized,

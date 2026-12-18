@@ -8,6 +8,10 @@ license.workspace = true
 
 [dependencies]
 dds-core.workspace = true
+faer.workspace = true
 
 [dev-dependencies]
 approx.workspace = true
+
+[lints]
+workspace = true

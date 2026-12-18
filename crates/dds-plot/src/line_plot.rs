@@ -5,24 +5,47 @@ use plotters::prelude::*;
 use crate::{PALETTE, Result, draw_err};
 
 /// How a [`Series`] is drawn.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeriesStyle {
-    Line { width: u32 },
-    Points { size: u32 },
+    /// Solid line.
+    Line {
+        /// Stroke width in pixels.
+        width: u32,
+    },
+    /// Dashed line.
+    Dashed {
+        /// Stroke width in pixels.
+        width: u32,
+    },
+    /// Unconnected circular markers.
+    Points {
+        /// Marker radius in pixels.
+        size: u32,
+    },
 }
 
 /// One `(x, y)` data series.
 #[derive(Clone, Debug)]
+#[must_use = "a series does nothing until it is added to a `LinePlot`"]
 pub struct Series {
+    /// Abscissae.
     pub x: Vec<f64>,
+    /// Ordinates, same length as `x`.
     pub y: Vec<f64>,
+    /// Legend entry; series without one are left out of the legend.
     pub label: Option<String>,
+    /// Color; `None` picks the next entry of [`PALETTE`].
     pub color: Option<RGBColor>,
+    /// Line or marker style.
     pub style: SeriesStyle,
 }
 
 impl Series {
     /// Solid line through the points.
+    ///
+    /// # Panics
+    ///
+    /// If `x` and `y` have different lengths.
     pub fn line(x: &[f64], y: &[f64]) -> Self {
         assert_eq!(x.len(), y.len(), "x and y lengths differ");
         Self {
@@ -41,6 +64,10 @@ impl Series {
     }
 
     /// Unconnected markers.
+    ///
+    /// # Panics
+    ///
+    /// If `x` and `y` have different lengths.
     pub fn points(x: &[f64], y: &[f64]) -> Self {
         Self {
             style: SeriesStyle::Points { size: 3 },
@@ -48,54 +75,85 @@ impl Series {
         }
     }
 
+    /// Legend entry.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// Fixed color instead of the next palette entry.
     pub fn color(mut self, color: RGBColor) -> Self {
         self.color = Some(color);
         self
     }
 
+    /// Line width in pixels, or marker radius for a point series. The style
+    /// (solid, dashed, points) is kept.
     pub fn width(mut self, width: u32) -> Self {
-        self.style = SeriesStyle::Line { width };
+        self.style = match self.style {
+            SeriesStyle::Line { .. } => SeriesStyle::Line { width },
+            SeriesStyle::Dashed { .. } => SeriesStyle::Dashed { width },
+            SeriesStyle::Points { .. } => SeriesStyle::Points { size: width },
+        };
+        self
+    }
+
+    /// Draw as a dashed line.
+    pub fn dashed(mut self) -> Self {
+        let width = match self.style {
+            SeriesStyle::Line { width } | SeriesStyle::Dashed { width } => width,
+            SeriesStyle::Points { .. } => 2,
+        };
+        self.style = SeriesStyle::Dashed { width };
         self
     }
 }
 
 /// A 2-D line/scatter plot panel.
 #[derive(Clone, Debug, Default)]
+#[must_use = "a plot does nothing until it is added to a `Figure`"]
 pub struct LinePlot {
+    /// Panel title.
     pub title: Option<String>,
+    /// X-axis label.
     pub x_label: Option<String>,
+    /// Y-axis label.
     pub y_label: Option<String>,
+    /// Data series, drawn in order.
     pub series: Vec<Series>,
+    /// Logarithmic y axis.
     pub log_y: bool,
+    /// Fixed x range; `None` fits the data.
     pub x_range: Option<(f64, f64)>,
+    /// Fixed y range; `None` fits the data with a small margin.
     pub y_range: Option<(f64, f64)>,
 }
 
 impl LinePlot {
+    /// Empty plot with automatic axis ranges.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Panel title.
     pub fn title(mut self, t: impl Into<String>) -> Self {
         self.title = Some(t.into());
         self
     }
 
+    /// X-axis label.
     pub fn x_label(mut self, l: impl Into<String>) -> Self {
         self.x_label = Some(l.into());
         self
     }
 
+    /// Y-axis label.
     pub fn y_label(mut self, l: impl Into<String>) -> Self {
         self.y_label = Some(l.into());
         self
     }
 
+    /// Add a data series.
     pub fn series(mut self, s: Series) -> Self {
         self.series.push(s);
         self
@@ -107,11 +165,13 @@ impl LinePlot {
         self
     }
 
+    /// Fix the x range.
     pub fn x_range(mut self, lo: f64, hi: f64) -> Self {
         self.x_range = Some((lo, hi));
         self
     }
 
+    /// Fix the y range.
     pub fn y_range(mut self, lo: f64, hi: f64) -> Self {
         self.y_range = Some((lo, hi));
         self
@@ -129,6 +189,10 @@ impl LinePlot {
                 yb = (yb.0.min(y), yb.1.max(y));
             }
         }
+        #[expect(
+            clippy::float_cmp,
+            reason = "only an exactly zero-width range needs widening"
+        )]
         let fix = |b: (f64, f64)| {
             if !b.0.is_finite() {
                 (0.0, 1.0)
@@ -198,6 +262,9 @@ impl LinePlot {
                 SeriesStyle::Line { width } => chart
                     .draw_series(LineSeries::new(pts, color.stroke_width(width)))
                     .map_err(draw_err)?,
+                SeriesStyle::Dashed { width } => chart
+                    .draw_series(DashedLineSeries::new(pts, 8, 5, color.stroke_width(width)))
+                    .map_err(draw_err)?,
                 SeriesStyle::Points { size } => chart
                     .draw_series(pts.map(|p| Circle::new(p, size, color.filled())))
                     .map_err(draw_err)?,
@@ -208,7 +275,7 @@ impl LinePlot {
                 anno.label(l)
                     .legend(move |(x, y)| -> DynElement<'static, _, _> {
                         match style {
-                            SeriesStyle::Line { .. } => {
+                            SeriesStyle::Line { .. } | SeriesStyle::Dashed { .. } => {
                                 PathElement::new(vec![(x, y), (x + 20, y)], color.stroke_width(2))
                                     .into_dyn()
                             }
@@ -256,7 +323,7 @@ mod tests {
     fn tick_labels() {
         assert_eq!(tick(100.0), "100");
         assert_eq!(tick(0.01), "0.01");
-        assert_eq!(tick(0.30000000000000004), "0.3");
+        assert_eq!(tick(0.1 + 0.2), "0.3");
         assert_eq!(tick(-2.5), "-2.5");
         assert_eq!(tick(1e-5), "1e-5");
     }

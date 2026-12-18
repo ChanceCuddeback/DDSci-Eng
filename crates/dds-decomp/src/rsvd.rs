@@ -35,10 +35,10 @@ pub fn randomized_svd(x: MatRef<'_>, r: usize, opts: RsvdOptions) -> Result<Svd>
     let p = Mat::from_fn(x.ncols(), k, |_, _| rng.sample::<f64, _>(StandardNormal));
 
     // Sample the column space, Z = (X Xᵀ)^q X P, re-orthonormalizing each step for stability.
-    let mut q = orthonormalize(&(x * &p));
+    let mut q = orthonormalize((x * &p).as_ref());
     for _ in 0..opts.power_iters {
-        let w = orthonormalize(&(x.transpose() * &q));
-        q = orthonormalize(&(x * &w));
+        let w = orthonormalize((x.transpose() * &q).as_ref());
+        q = orthonormalize((x * &w).as_ref());
     }
 
     // Project into the subspace, decompose the small matrix, lift back.
@@ -52,7 +52,7 @@ pub fn randomized_svd(x: MatRef<'_>, r: usize, opts: RsvdOptions) -> Result<Svd>
     .truncate(r))
 }
 
-fn orthonormalize(a: &Mat) -> Mat {
+fn orthonormalize(a: MatRef<'_>) -> Mat {
     a.qr().compute_thin_Q()
 }
 

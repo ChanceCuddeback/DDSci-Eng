@@ -27,15 +27,20 @@ pub use image_plot::ImagePlot;
 pub use line_plot::{LinePlot, Series, SeriesStyle};
 pub use plotters;
 
+use plotters::style::RGBColor;
+
 /// Errors from drawing or writing a figure.
 #[derive(Debug, thiserror::Error)]
 pub enum PlotError {
+    /// A plotters drawing backend failed (message from the backend).
     #[error("drawing failed: {0}")]
     Draw(String),
+    /// Creating the output directory or writing the file failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }
 
+/// `Result` with [`PlotError`] as the default error type.
 pub type Result<T, E = PlotError> = std::result::Result<T, E>;
 
 pub(crate) fn draw_err<E: std::fmt::Display>(e: E) -> PlotError {
@@ -43,11 +48,11 @@ pub(crate) fn draw_err<E: std::fmt::Display>(e: E) -> PlotError {
 }
 
 /// Default categorical palette (colorblind-friendly, Okabe–Ito based).
-pub const PALETTE: [plotters::style::RGBColor; 6] = [
-    plotters::style::RGBColor(0, 114, 178),
-    plotters::style::RGBColor(213, 94, 0),
-    plotters::style::RGBColor(0, 158, 115),
-    plotters::style::RGBColor(204, 121, 167),
-    plotters::style::RGBColor(230, 159, 0),
-    plotters::style::RGBColor(86, 180, 233),
+pub const PALETTE: [RGBColor; 6] = [
+    RGBColor(0, 114, 178),
+    RGBColor(213, 94, 0),
+    RGBColor(0, 158, 115),
+    RGBColor(204, 121, 167),
+    RGBColor(230, 159, 0),
+    RGBColor(86, 180, 233),
 ];

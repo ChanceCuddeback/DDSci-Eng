@@ -1,4 +1,4 @@
-use dds_core::Mat;
+use dds_core::{Mat, MatRef};
 use plotters::coord::Shift;
 use plotters::element::BitMapElement;
 use plotters::prelude::*;
@@ -9,15 +9,20 @@ use crate::{Colormap, Result, draw_err};
 ///
 /// Entry `(i, j)` maps to pixel row `i`, column `j`. The aspect ratio is preserved.
 #[derive(Clone, Debug)]
+#[must_use = "a plot does nothing until it is added to a `Figure`"]
 pub struct ImagePlot {
+    /// The matrix to render.
     pub data: Mat,
+    /// Panel title.
     pub title: Option<String>,
+    /// Mapping from normalized value to color.
     pub colormap: Colormap,
     /// Value range mapped to the ends of the colormap; `None` uses the data min/max.
     pub range: Option<(f64, f64)>,
 }
 
 impl ImagePlot {
+    /// Grayscale image of `data`, scaled to its own min/max.
     pub fn new(data: Mat) -> Self {
         Self {
             data,
@@ -27,11 +32,13 @@ impl ImagePlot {
         }
     }
 
+    /// Panel title.
     pub fn title(mut self, t: impl Into<String>) -> Self {
         self.title = Some(t.into());
         self
     }
 
+    /// Colormap (default [`Colormap::Gray`]).
     pub fn colormap(mut self, c: Colormap) -> Self {
         self.colormap = c;
         self
@@ -46,7 +53,7 @@ impl ImagePlot {
 
     /// Symmetric range `(-m, m)` with `m = max|x|`: use with [`Colormap::RdBu`].
     pub fn symmetric(mut self) -> Self {
-        let (lo, hi) = bounds(&self.data);
+        let (lo, hi) = bounds(self.data.as_ref());
         let m = lo.abs().max(hi.abs());
         self.range = Some((-m, m));
         self
@@ -63,24 +70,28 @@ impl ImagePlot {
             return Ok(());
         }
         // Fit inside the area with a small margin, preserving aspect ratio.
-        let scale = ((aw - 8) as f64 / cols as f64).min((ah - 8) as f64 / rows as f64);
+        let scale = (f64::from(aw - 8) / cols as f64).min(f64::from(ah - 8) / rows as f64);
         let w = ((cols as f64 * scale).floor() as u32).max(1);
         let h = ((rows as f64 * scale).floor() as u32).max(1);
 
-        let (lo, hi) = self.range.unwrap_or_else(|| bounds(&self.data));
+        let (lo, hi) = self.range.unwrap_or_else(|| bounds(self.data.as_ref()));
         let span = if hi > lo { hi - lo } else { 1.0 };
 
         // Nearest-neighbour resample into an RGB buffer.
         let mut buf = Vec::with_capacity((w * h * 3) as usize);
         for py in 0..h {
-            let i = ((py as f64 + 0.5) / scale) as usize;
+            let i = ((f64::from(py) + 0.5) / scale) as usize;
             for px in 0..w {
-                let j = ((px as f64 + 0.5) / scale) as usize;
+                let j = ((f64::from(px) + 0.5) / scale) as usize;
                 let v = self.data[(i.min(rows - 1), j.min(cols - 1))];
                 let c = self.colormap.color((v - lo) / span);
                 buf.extend_from_slice(&[c.0, c.1, c.2]);
             }
         }
+        #[expect(
+            clippy::cast_possible_wrap,
+            reason = "pixel offsets are far below i32::MAX"
+        )]
         let pos = (((aw - w) / 2) as i32, ((ah - h) / 2) as i32);
         let elem = BitMapElement::with_owned_buffer(pos, (w, h), buf)
             .ok_or_else(|| draw_err("bitmap buffer size mismatch"))?;
@@ -90,15 +101,13 @@ impl ImagePlot {
 }
 
 /// Min and max over the finite entries of `m`.
-fn bounds(m: &Mat) -> (f64, f64) {
-    let mut b = (f64::INFINITY, f64::NEG_INFINITY);
-    for j in 0..m.ncols() {
-        for i in 0..m.nrows() {
-            let x = m[(i, j)];
-            if x.is_finite() {
-                b = (b.0.min(x), b.1.max(x));
-            }
-        }
-    }
+fn bounds(m: MatRef<'_>) -> (f64, f64) {
+    let b = m
+        .col_iter()
+        .flat_map(|col| col.iter().copied())
+        .filter(|x| x.is_finite())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| {
+            (lo.min(x), hi.max(x))
+        });
     if b.0.is_finite() { b } else { (0.0, 1.0) }
 }

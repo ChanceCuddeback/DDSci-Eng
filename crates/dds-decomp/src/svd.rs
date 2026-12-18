@@ -30,11 +30,13 @@ impl Svd {
         self.s.len()
     }
 
+    /// Whether no singular triplets are held (an empty input matrix).
     pub fn is_empty(&self) -> bool {
         self.s.is_empty()
     }
 
-    /// Keep only the leading `r` singular triplets.
+    /// Copy of the leading `r` singular triplets.
+    #[must_use]
     pub fn truncate(&self, r: usize) -> Self {
         let r = r.min(self.len());
         Self {

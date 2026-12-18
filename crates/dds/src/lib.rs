@@ -7,8 +7,8 @@
 //! | `decomp` | `dds-decomp` | 1: SVD, PCA, randomized SVD |
 //! | `spectral` | `dds-spectral` | 2: FFT, PSD, spectral derivatives |
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
-//! | `control` | `dds-control` | 8: state space, controllability |
-//! | `sysid` | `dds-sysid` | 7, 9: DMD, SINDy, ERA |
+//! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
+//! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, ERA |
 //! | `plot` | `dds-plot` | figures |
 //!
 //! In another project:
@@ -35,14 +35,15 @@ pub use dds_sysid as sysid;
 
 /// `use dds::prelude::*;` for the most common items.
 pub mod prelude {
+    pub use dds_core::linalg::diag;
     pub use dds_core::prelude::*;
 
     #[cfg(feature = "control")]
-    pub use dds_control::StateSpace;
+    pub use dds_control::{StateSpace, lqe, lqr, lsim, place};
     #[cfg(feature = "decomp")]
     pub use dds_decomp::{Pca, RsvdOptions, Svd, randomized_svd};
     #[cfg(feature = "dynamics")]
-    pub use dds_dynamics::{Dynamics, rk4};
+    pub use dds_dynamics::{Dynamics, linearize, rk4, rk4_controlled};
     #[cfg(feature = "plot")]
     pub use dds_plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
 }

@@ -1,14 +1,17 @@
 //! ODE integration and benchmark dynamical systems used throughout the book.
 //!
 //! * [`integrate`]: fixed-step RK4 (simple, predictable, good for data generation).
+//! * [`linearize()`]: numerical Jacobians about an operating point.
 //! * [`systems`]: Lorenz, damped pendulum, cart-pole.
 //!
 //! Planned: adaptive Dormand–Prince (RK45), discrete maps (logistic).
 
 pub mod integrate;
+pub mod linearize;
 pub mod systems;
 
-pub use integrate::{Trajectory, rk4, rk4_step};
+pub use integrate::{Trajectory, rk4, rk4_controlled, rk4_step};
+pub use linearize::linearize;
 
 /// A continuous-time system `ẋ = f(t, x, u)`.
 pub trait Dynamics {

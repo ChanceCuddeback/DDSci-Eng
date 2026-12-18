@@ -1,7 +1,7 @@
 //! Fourier analysis (Brunton & Kutz, Ch. 2).
 //!
 //! Thin, NumPy-flavoured wrappers over [`rustfft`]: unnormalized forward transform,
-//! `1/n`-normalized inverse, as in MATLAB and NumPy.
+//! `1/n`-normalized inverse, as in MATLAB and `NumPy`.
 //!
 //! Planned: windowed FFT / spectrogram, wavelets, 2-D FFT.
 
@@ -29,7 +29,9 @@ pub fn ifft(x: &[Complex64]) -> Vec<Complex64> {
         .plan_fft_inverse(buf.len())
         .process(&mut buf);
     let n = buf.len() as f64;
-    buf.iter_mut().for_each(|c| *c /= n);
+    for c in &mut buf {
+        *c /= n;
+    }
     buf
 }
 
@@ -85,7 +87,7 @@ mod tests {
     #[test]
     fn round_trip() {
         let x: Vec<f64> = (0..37)
-            .map(|i| (i as f64 * 0.3).sin() + 0.1 * i as f64)
+            .map(|i| (f64::from(i) * 0.3).sin() + 0.1 * f64::from(i))
             .collect();
         let back = ifft(&fft(&x));
         for (a, b) in x.iter().zip(&back) {
@@ -103,7 +105,7 @@ mod tests {
     fn derivative_of_sine() {
         let n = 128;
         let l = 2.0 * PI;
-        let x: Vec<f64> = (0..n).map(|i| l * i as f64 / n as f64).collect();
+        let x: Vec<f64> = (0..n).map(|i| l * f64::from(i) / f64::from(n)).collect();
         let f: Vec<f64> = x.iter().map(|t| (3.0 * t).sin()).collect();
         let df = spectral_derivative(&f, l);
         for (t, d) in x.iter().zip(&df) {

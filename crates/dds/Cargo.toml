@@ -23,3 +23,6 @@ dds-dynamics = { workspace = true, optional = true }
 dds-control = { workspace = true, optional = true }
 dds-sysid = { workspace = true, optional = true }
 dds-plot = { workspace = true, optional = true }
+
+[lints]
+workspace = true

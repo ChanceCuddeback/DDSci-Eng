@@ -34,6 +34,49 @@ thiserror = "2"
 anyhow = "1"
 approx = "0.7"
 
+# Lint policy (see .claude/skills/rust-skills/rules/lint-*.md). Every member
+# opts in with `[lints] workspace = true`. Override one item with
+# `#[expect(clippy::lint, reason = "...")]`, never a blanket allow.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+# Default groups, stated explicitly (lint-clippy-groups).
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+
+# Pedantic as baseline, minus the lints that fight numerical code (lint-pedantic-selective).
+pedantic = { level = "warn", priority = -1 }
+cast_precision_loss = "allow"      # usize -> f64 for sample counts/indices is routine
+cast_possible_truncation = "allow" # f64 -> usize for grid sizes, checked by construction
+cast_sign_loss = "allow"
+many_single_char_names = "allow"   # A, B, C, D, Q, R, K, P follow the book's notation
+similar_names = "allow"            # e.g. `kr`/`kf`, `xs`/`ys`
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"       # errors are dimension/convergence failures; `# Panics` stays on
+must_use_candidate = "allow"
+too_many_lines = "allow"
+
+# Selected nursery lints (lint-clippy-nursery-selected).
+use_self = "warn"
+redundant_clone = "warn"
+or_fun_call = "warn"
+branches_sharing_code = "warn"
+
+# Selected restriction lints.
+dbg_macro = "warn"
+todo = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "warn"
+
 [profile.dev]
 # Numerical code is painfully slow unoptimized; keep debug info but optimize.
 opt-level = 1

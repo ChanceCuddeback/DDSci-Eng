@@ -45,12 +45,12 @@ impl Colormap {
             0.0
         };
         match self {
-            Colormap::Gray => {
+            Self::Gray => {
                 let v = (t * 255.0).round() as u8;
                 RGBColor(v, v, v)
             }
-            Colormap::Viridis => interpolate(&VIRIDIS, t),
-            Colormap::RdBu => interpolate(&RDBU, t),
+            Self::Viridis => interpolate(&VIRIDIS, t),
+            Self::RdBu => interpolate(&RDBU, t),
         }
     }
 }
@@ -59,7 +59,15 @@ fn interpolate(stops: &[(u8, u8, u8)], t: f64) -> RGBColor {
     let x = t * (stops.len() - 1) as f64;
     let i = (x.floor() as usize).min(stops.len() - 2);
     let f = x - i as f64;
-    let lerp = |a: u8, b: u8| (a as f64 + f * (b as f64 - a as f64)).round() as u8;
+    let lerp = |a: u8, b: u8| (f64::from(a) + f * (f64::from(b) - f64::from(a))).round() as u8;
     let (a, b) = (stops[i], stops[i + 1]);
     RGBColor(lerp(a.0, b.0), lerp(a.1, b.1), lerp(a.2, b.2))
+}
+
+/// Blend `c` toward white by `amount` in `[0, 1]` (0 = unchanged, 1 = white),
+/// for de-emphasized background lines.
+pub fn lighten(c: RGBColor, amount: f64) -> RGBColor {
+    let t = amount.clamp(0.0, 1.0);
+    let f = |v: u8| (f64::from(v) + t * (255.0 - f64::from(v))).round() as u8;
+    RGBColor(f(c.0), f(c.1), f(c.2))
 }

@@ -10,6 +10,7 @@ use std::path::Path;
 use crate::{Error, Mat, Result};
 
 /// A parsed `.mat` file.
+#[derive(Debug)]
 pub struct MatFile {
     inner: matfile::MatFile,
 }
@@ -17,7 +18,9 @@ pub struct MatFile {
 /// An N-dimensional real array in column-major (MATLAB) order.
 #[derive(Clone, Debug)]
 pub struct NdArray {
+    /// Size along each dimension, as MATLAB's `size(A)`.
     pub shape: Vec<usize>,
+    /// Entries in column-major order; `data.len()` is the product of `shape`.
     pub data: Vec<f64>,
 }
 
@@ -32,6 +35,7 @@ impl NdArray {
 }
 
 impl MatFile {
+    /// Open and parse a MATLAB v5 `.mat` file.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let reader = BufReader::new(File::open(path)?);
@@ -42,7 +46,11 @@ impl MatFile {
 
     /// Names of the numeric variables in the file.
     pub fn names(&self) -> Vec<&str> {
-        self.inner.arrays().iter().map(|a| a.name()).collect()
+        self.inner
+            .arrays()
+            .iter()
+            .map(matfile::Array::name)
+            .collect()
     }
 
     /// A variable as an N-d array of `f64` (any numeric class is converted).
@@ -103,30 +111,23 @@ impl MatFile {
 
     fn real_imag(&self, name: &str) -> Result<(Vec<f64>, Option<Vec<f64>>)> {
         use matfile::NumericData as N;
-        fn cv<T: Copy + Into<f64>>(re: &[T], im: &Option<Vec<T>>) -> (Vec<f64>, Option<Vec<f64>>) {
-            let f = |v: &[T]| v.iter().map(|&x| x.into()).collect();
-            (f(re), im.as_deref().map(f))
-        }
-        // i64/u64 have no lossless `Into<f64>`; convert with `as`.
-        fn cv64<T: Copy>(
-            re: &[T],
-            im: &Option<Vec<T>>,
-            to: fn(T) -> f64,
-        ) -> (Vec<f64>, Option<Vec<f64>>) {
+        type Parts = (Vec<f64>, Option<Vec<f64>>);
+        fn cv<T: Copy>(re: &[T], im: Option<&[T]>, to: impl Fn(T) -> f64) -> Parts {
             let f = |v: &[T]| v.iter().map(|&x| to(x)).collect();
-            (f(re), im.as_deref().map(f))
+            (f(re), im.map(f))
         }
+        // i64/u64 have no lossless `From` into f64; those two convert with `as`.
         Ok(match self.find(name)?.data() {
             N::Double { real, imag } => (real.clone(), imag.clone()),
-            N::Single { real, imag } => cv(real, imag),
-            N::Int8 { real, imag } => cv(real, imag),
-            N::UInt8 { real, imag } => cv(real, imag),
-            N::Int16 { real, imag } => cv(real, imag),
-            N::UInt16 { real, imag } => cv(real, imag),
-            N::Int32 { real, imag } => cv(real, imag),
-            N::UInt32 { real, imag } => cv(real, imag),
-            N::Int64 { real, imag } => cv64(real, imag, |x| x as f64),
-            N::UInt64 { real, imag } => cv64(real, imag, |x| x as f64),
+            N::Single { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::Int8 { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::UInt8 { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::Int16 { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::UInt16 { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::Int32 { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::UInt32 { real, imag } => cv(real, imag.as_deref(), f64::from),
+            N::Int64 { real, imag } => cv(real, imag.as_deref(), |x| x as f64),
+            N::UInt64 { real, imag } => cv(real, imag.as_deref(), |x| x as f64),
         })
     }
 }
@@ -141,6 +142,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[expect(clippy::float_cmp, reason = "small integers are exact in f64")]
     fn nd_array_folds_trailing_dims() {
         // 2 x 2 x 2 in column-major order.
         let a = NdArray {

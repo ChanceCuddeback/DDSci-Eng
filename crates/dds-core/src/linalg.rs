@@ -1,6 +1,9 @@
 //! Small linear-algebra helpers that faer does not provide directly.
 
-use crate::{Mat, MatRef, Result};
+use faer::Scale;
+use faer::linalg::solvers::{DenseSolveCore, Solve, SolveLstsq};
+
+use crate::{C64, Mat, MatRef, Result};
 
 /// Frobenius norm `||A||_F`.
 pub fn frobenius_norm(a: MatRef<'_>) -> f64 {
@@ -17,18 +20,22 @@ pub fn relative_error(a: MatRef<'_>, b: MatRef<'_>) -> f64 {
 pub fn rank(a: MatRef<'_>, tol: Option<f64>) -> Result<usize> {
     let s = a.singular_values()?;
     let smax = s.iter().copied().fold(0.0, f64::max);
-    let tol = tol.unwrap_or(a.nrows().max(a.ncols()) as f64 * f64::EPSILON * smax);
+    let tol = tol.unwrap_or_else(|| a.nrows().max(a.ncols()) as f64 * f64::EPSILON * smax);
     Ok(s.iter().filter(|&&x| x > tol).count())
 }
 
 /// Horizontally concatenate matrices with equal row counts: `[A B C ...]`.
+///
+/// # Panics
+///
+/// If the blocks do not all have the same number of rows.
 pub fn hstack(blocks: &[MatRef<'_>]) -> Mat {
-    let m = blocks.first().map_or(0, |b| b.nrows());
+    let m = blocks.first().map_or(0, MatRef::nrows);
     assert!(
         blocks.iter().all(|b| b.nrows() == m),
         "hstack: row counts differ"
     );
-    let n: usize = blocks.iter().map(|b| b.ncols()).sum();
+    let n = blocks.iter().map(MatRef::ncols).sum();
     let mut out = Mat::zeros(m, n);
     let mut j0 = 0;
     for b in blocks {
@@ -41,13 +48,17 @@ pub fn hstack(blocks: &[MatRef<'_>]) -> Mat {
 }
 
 /// Vertically concatenate matrices with equal column counts: `[A; B; C; ...]`.
+///
+/// # Panics
+///
+/// If the blocks do not all have the same number of columns.
 pub fn vstack(blocks: &[MatRef<'_>]) -> Mat {
-    let n = blocks.first().map_or(0, |b| b.ncols());
+    let n = blocks.first().map_or(0, MatRef::ncols);
     assert!(
         blocks.iter().all(|b| b.ncols() == n),
         "vstack: column counts differ"
     );
-    let m: usize = blocks.iter().map(|b| b.nrows()).sum();
+    let m = blocks.iter().map(MatRef::nrows).sum();
     let mut out = Mat::zeros(m, n);
     let mut i0 = 0;
     for b in blocks {
@@ -61,14 +72,123 @@ pub fn vstack(blocks: &[MatRef<'_>]) -> Mat {
 
 /// Mean of each row (returns a column of length `nrows`).
 pub fn row_means(a: MatRef<'_>) -> Vec<f64> {
-    (0..a.nrows())
-        .map(|i| (0..a.ncols()).map(|j| a[(i, j)]).sum::<f64>() / a.ncols() as f64)
+    a.row_iter()
+        .map(|row| row.iter().sum::<f64>() / a.ncols() as f64)
         .collect()
+}
+
+/// Diagonal matrix from its diagonal entries (a `1 × 1` matrix for a scalar weight).
+pub fn diag(d: &[f64]) -> Mat {
+    Mat::from_fn(d.len(), d.len(), |i, j| if i == j { d[i] } else { 0.0 })
+}
+
+/// Eigenvalues of a square matrix, sorted by real part then imaginary part.
+pub fn eigenvalues(a: MatRef<'_>) -> Result<Vec<C64>> {
+    let mut ev = a.eigenvalues()?;
+    ev.sort_by(|x, y| x.re.total_cmp(&y.re).then(x.im.total_cmp(&y.im)));
+    Ok(ev)
+}
+
+/// Inverse of a square matrix via LU with partial pivoting.
+///
+/// A singular `A` gives non-finite entries rather than an error.
+///
+/// # Panics
+///
+/// If `A` is not square.
+pub fn inv(a: MatRef<'_>) -> Mat {
+    assert_eq!(a.nrows(), a.ncols(), "inv: matrix must be square");
+    a.partial_piv_lu().inverse()
+}
+
+/// Solve `A X = B` for square `A` (LU with partial pivoting).
+///
+/// # Panics
+///
+/// If `A` is not square.
+pub fn solve(a: MatRef<'_>, b: MatRef<'_>) -> Mat {
+    assert_eq!(a.nrows(), a.ncols(), "solve: A must be square");
+    let mut x = b.to_owned();
+    a.partial_piv_lu().solve_in_place(&mut x);
+    x
+}
+
+/// Least-squares solution of `A X = B` for tall `A` (Householder QR).
+pub fn solve_lstsq(a: MatRef<'_>, b: MatRef<'_>) -> Mat {
+    a.qr().solve_lstsq(b)
+}
+
+/// `log |det A|`, computed from the LU factors so it cannot overflow.
+pub fn log_abs_det(a: MatRef<'_>) -> f64 {
+    let lu = a.partial_piv_lu();
+    lu.U()
+        .diagonal()
+        .column_vector()
+        .iter()
+        .map(|u| u.abs().ln())
+        .sum()
+}
+
+/// Matrix exponential `e^A` by scaling and squaring with a degree-13 Padé
+/// approximant (Higham, 2005), the algorithm behind MATLAB's and SciPy's `expm`.
+///
+/// # Panics
+///
+/// If `A` is not square.
+pub fn expm(a: MatRef<'_>) -> Mat {
+    const B: [f64; 14] = [
+        64_764_752_532_480_000.0,
+        32_382_376_266_240_000.0,
+        7_771_770_303_897_600.0,
+        1_187_353_796_428_800.0,
+        129_060_195_264_000.0,
+        10_559_470_521_600.0,
+        670_442_572_800.0,
+        33_522_128_640.0,
+        1_323_241_920.0,
+        40_840_800.0,
+        960_960.0,
+        16_380.0,
+        182.0,
+        1.0,
+    ];
+    const THETA_13: f64 = 5.371_920_351_148_152;
+    let n = a.nrows();
+    assert_eq!(n, a.ncols(), "expm: matrix must be square");
+
+    let norm1 = a
+        .col_iter()
+        .map(|col| col.iter().map(|x| x.abs()).sum::<f64>())
+        .fold(0.0, f64::max);
+    let s = if norm1 > THETA_13 {
+        (norm1 / THETA_13).log2().ceil() as i32
+    } else {
+        0
+    };
+    let a = a * Scale(0.5f64.powi(s));
+
+    let id = Mat::identity(n, n);
+    let a2 = &a * &a;
+    let a4 = &a2 * &a2;
+    let a6 = &a4 * &a2;
+    let lin = |c6: f64, c4: f64, c2: f64, c0: f64| -> Mat {
+        &a6 * Scale(c6) + &a4 * Scale(c4) + &a2 * Scale(c2) + &id * Scale(c0)
+    };
+    let u_inner = &a6 * lin(B[13], B[11], B[9], 0.0) + lin(B[7], B[5], B[3], B[1]);
+    let u = &a * u_inner;
+    let v = &a6 * lin(B[12], B[10], B[8], 0.0) + lin(B[6], B[4], B[2], B[0]);
+
+    let mut r = solve((&v - &u).as_ref(), (&v + &u).as_ref());
+    for _ in 0..s {
+        r = &r * &r;
+    }
+    r
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use approx::assert_relative_eq;
 
     #[test]
     fn rank_of_outer_product_is_one() {
@@ -84,7 +204,55 @@ mod tests {
         let v = vstack(&[a.as_ref(), b.as_ref()]);
         assert_eq!((h.nrows(), h.ncols()), (2, 4));
         assert_eq!((v.nrows(), v.ncols()), (4, 2));
-        assert_eq!(h[(1, 3)], 1.0);
-        assert_eq!(v[(3, 1)], 1.0);
+        assert_relative_eq!(h[(1, 3)], 1.0);
+        assert_relative_eq!(v[(3, 1)], 1.0);
+    }
+
+    #[test]
+    fn row_means_of_ramp() {
+        let a = Mat::from_fn(2, 3, |i, j| (10 * i + j) as f64);
+        assert_eq!(row_means(a.as_ref()), vec![1.0, 11.0]);
+    }
+
+    #[test]
+    fn expm_rotation() {
+        // exp([[0, t], [-t, 0]]) = [[cos t, sin t], [-sin t, cos t]], with t large enough to force scaling.
+        let t = 7.3;
+        let a = Mat::from_fn(2, 2, |i, j| match (i, j) {
+            (0, 1) => t,
+            (1, 0) => -t,
+            _ => 0.0,
+        });
+        let e = expm(a.as_ref());
+        assert!((e[(0, 0)] - t.cos()).abs() < 1e-12);
+        assert!((e[(0, 1)] - t.sin()).abs() < 1e-12);
+        assert!((e[(1, 0)] + t.sin()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn expm_nilpotent() {
+        // exp([[0, 1], [0, 0]]) = [[1, 1], [0, 1]]
+        let a = Mat::from_fn(2, 2, |i, j| if i == 0 && j == 1 { 1.0 } else { 0.0 });
+        let e = expm(a.as_ref());
+        assert!((e[(0, 1)] - 1.0).abs() < 1e-14 && (e[(0, 0)] - 1.0).abs() < 1e-14);
+    }
+
+    #[test]
+    fn inverse_and_solve() {
+        let a = Mat::from_fn(3, 3, |i, j| {
+            if i == j {
+                4.0
+            } else {
+                1.0 / (1 + i + j) as f64
+            }
+        });
+        let b = Mat::from_fn(3, 2, |i, j| (i + 2 * j) as f64);
+        let x = solve(a.as_ref(), b.as_ref());
+        assert!(relative_error(b.as_ref(), (&a * &x).as_ref()) < 1e-14);
+        let ai = inv(a.as_ref());
+        assert!(relative_error(Mat::identity(3, 3).as_ref(), (&a * &ai).as_ref()) < 1e-14);
+        let two_i = Mat::identity(3, 3) * Scale(2.0);
+        let d = log_abs_det(two_i.as_ref()).exp();
+        assert!((d - 8.0).abs() < 1e-12);
     }
 }

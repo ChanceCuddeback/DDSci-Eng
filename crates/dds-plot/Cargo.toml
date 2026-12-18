@@ -10,3 +10,6 @@ license.workspace = true
 dds-core.workspace = true
 plotters.workspace = true
 thiserror.workspace = true
+
+[lints]
+workspace = true

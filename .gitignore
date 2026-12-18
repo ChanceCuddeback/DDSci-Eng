@@ -11,3 +11,6 @@ __pycache__/
 
 # The book itself (copyrighted, 37 MB)
 /*.pdf
+
+# Personal editor settings
+.vscode/

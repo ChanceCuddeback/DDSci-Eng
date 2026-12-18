@@ -8,16 +8,19 @@ reusable Rust library plus one example package per chapter.
 ```
 crates/
   dds/            umbrella crate: re-exports everything behind Cargo features
-  dds-core/       Mat type (faer), errors, linspace/meshgrid, image <-> matrix, rank/stacking
+  dds-core/       Mat type (faer), errors, grids, image + .mat I/O, expm/solve/inv/rank
   dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
   dds-spectral/   Ch 2: FFT/IFFT, PSD, fftfreq, spectral derivative
-  dds-dynamics/   RK4 integration; Lorenz, pendulum, cart-pendulum
-  dds-control/    Ch 8: StateSpace, ctrb/obsv, controllability/observability/stability
+  dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum
+  dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
+                  Lyapunov/Gramians, c2d (ZOH), lsim
   dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs (DMD/SINDy/ERA to come)
   dds-plot/       Figure grids of line plots and matrix images (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
   ch01-svd/       svd_image_compression, rsvd_comparison, optimal_threshold
+  ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
+                  lqg_cart_pendulum, sensor_selection
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -43,10 +46,23 @@ cargo test --workspace
 cargo run -p ch01-svd --bin svd_image_compression   # -> output/ch01/*.png
 cargo run -p ch01-svd --bin rsvd_comparison
 cargo run -p ch01-svd --bin optimal_threshold
+cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
+cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
+cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
 Without it, the Chapter 1 image examples fall back to a synthetic image.
+
+### Errata found along the way
+
+- **Eq. 8.68 (cart-pendulum linearization)** has a sign error for the pendulum-up
+  case: `∂v̇/∂θ` is `−mg/M` at both fixed points, not `b·mg/M`. This is verified by
+  numerical linearization (`dds_dynamics::linearize`). `CartPendulum::book_linear_model`
+  reproduces the book; `CartPendulum::linear_model` is the exact Jacobian. The Ch 8
+  examples use the book's model by default (pass `--exact` to switch). The exception
+  is `lqg_cart_pendulum`: LQG designed on the book's model is unstable on the real
+  plant (closed-loop eigenvalue ≈ +4.0), so it uses the exact model unless `--book`.
 
 ## Comparing against the Python reference
 

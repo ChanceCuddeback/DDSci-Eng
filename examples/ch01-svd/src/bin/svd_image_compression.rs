@@ -21,7 +21,11 @@ fn main() -> anyhow::Result<()> {
 
     // Reconstructions.
     // Panels shaped like the image (the dog is portrait), about 560 px on the long side.
-    let (pw, ph) = if n > m { (560 * m / n, 560) } else { (560, 560 * n / m) };
+    let (pw, ph) = if n > m {
+        (560 * m / n, 560)
+    } else {
+        (560, 560 * n / m)
+    };
     let mut fig = Figure::new(2, 2).panel_size(pw as u32, ph as u32 + 40);
     fig = fig.panel(ImagePlot::new(x.clone()).title("Original").range(0.0, 1.0));
     for r in RANKS {

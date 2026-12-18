@@ -1,19 +1,11 @@
 //! Compare the Rust SVD pipeline against arrays exported by `py/ch01_svd_reference.py`.
 //! Run `pixi run export-ref` first, then `cargo test -p ch01-svd -- --ignored`.
 
-use std::path::PathBuf;
-
 use dds::decomp::Svd;
-use dds_examples::workspace_root;
+use dds_examples::reference_array;
 
 fn load_npy(name: &str) -> Vec<f64> {
-    let path: PathBuf = workspace_root().join("output").join("reference").join(name);
-    let bytes = std::fs::read(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}. Run `pixi run export-ref` first.", path.display()));
-    npyz::NpyFile::new(&bytes[..])
-        .unwrap()
-        .into_vec::<f64>()
-        .unwrap()
+    reference_array(name.trim_end_matches(".npy")).1
 }
 
 #[test]

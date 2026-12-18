@@ -8,25 +8,29 @@ use crate::{ImagePlot, LinePlot, Result, draw_err};
 /// One cell of a [`Figure`].
 #[derive(Clone, Debug)]
 pub enum Panel {
+    /// A line/scatter plot.
     Line(LinePlot),
+    /// A matrix rendered as an image.
     Image(ImagePlot),
+    /// A blank cell, to skip a grid position.
     Empty,
 }
 
 impl From<LinePlot> for Panel {
     fn from(p: LinePlot) -> Self {
-        Panel::Line(p)
+        Self::Line(p)
     }
 }
 
 impl From<ImagePlot> for Panel {
     fn from(p: ImagePlot) -> Self {
-        Panel::Image(p)
+        Self::Image(p)
     }
 }
 
 /// A grid of panels, filled row by row.
 #[derive(Clone, Debug)]
+#[must_use = "a figure does nothing until `save` is called"]
 pub struct Figure {
     rows: usize,
     cols: usize,
@@ -37,8 +41,13 @@ pub struct Figure {
 }
 
 impl Figure {
+    /// Empty `rows × cols` grid of 640 × 480 panels.
+    ///
+    /// # Panics
+    ///
+    /// If `rows` or `cols` is zero.
     pub fn new(rows: usize, cols: usize) -> Self {
-        assert!(rows > 0 && cols > 0);
+        assert!(rows > 0 && cols > 0, "figure grid must be at least 1 x 1");
         Self {
             rows,
             cols,
@@ -61,6 +70,10 @@ impl Figure {
     }
 
     /// Append the next panel (row-major order).
+    ///
+    /// # Panics
+    ///
+    /// If the grid already holds `rows × cols` panels.
     pub fn panel(mut self, p: impl Into<Panel>) -> Self {
         assert!(
             self.panels.len() < self.rows * self.cols,
@@ -90,13 +103,13 @@ impl Figure {
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("svg"));
         if is_svg {
-            self.render(SVGBackend::new(path, size).into_drawing_area())
+            self.render(&SVGBackend::new(path, size).into_drawing_area())
         } else {
-            self.render(BitMapBackend::new(path, size).into_drawing_area())
+            self.render(&BitMapBackend::new(path, size).into_drawing_area())
         }
     }
 
-    fn render<DB: DrawingBackend>(&self, root: DrawingArea<DB, Shift>) -> Result<()> {
+    fn render<DB: DrawingBackend>(&self, root: &DrawingArea<DB, Shift>) -> Result<()> {
         root.fill(&WHITE).map_err(draw_err)?;
         let body = match &self.title {
             Some(t) => root.titled(t, ("sans-serif", 30)).map_err(draw_err)?,

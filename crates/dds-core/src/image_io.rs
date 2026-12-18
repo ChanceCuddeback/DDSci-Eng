@@ -6,7 +6,7 @@ use std::path::Path;
 
 use image::{GrayImage, Luma};
 
-use crate::{Mat, Result};
+use crate::{Mat, MatRef, Result};
 
 /// How color pixels are reduced to one intensity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -34,7 +34,7 @@ pub fn load_grayscale_with(path: impl AsRef<Path>, method: GrayMethod) -> Result
             let (w, h) = rgb.dimensions();
             Mat::from_fn(h as usize, w as usize, |i, j| {
                 let p = rgb.get_pixel(j as u32, i as u32).0;
-                (p[0] as f64 + p[1] as f64 + p[2] as f64) / (3.0 * 255.0)
+                p.iter().copied().map(f64::from).sum::<f64>() / (3.0 * 255.0)
             })
         }
     })
@@ -44,12 +44,12 @@ pub fn load_grayscale_with(path: impl AsRef<Path>, method: GrayMethod) -> Result
 pub fn gray_to_mat(img: &GrayImage) -> Mat {
     let (w, h) = img.dimensions();
     Mat::from_fn(h as usize, w as usize, |i, j| {
-        img.get_pixel(j as u32, i as u32)[0] as f64 / 255.0
+        f64::from(img.get_pixel(j as u32, i as u32)[0]) / 255.0
     })
 }
 
 /// Convert a matrix to an 8-bit grayscale image, clamping values to `[0, 1]`.
-pub fn mat_to_gray(m: &Mat) -> GrayImage {
+pub fn mat_to_gray(m: MatRef<'_>) -> GrayImage {
     GrayImage::from_fn(m.ncols() as u32, m.nrows() as u32, |x, y| {
         let v = m[(y as usize, x as usize)].clamp(0.0, 1.0);
         Luma([(v * 255.0).round() as u8])
@@ -57,14 +57,18 @@ pub fn mat_to_gray(m: &Mat) -> GrayImage {
 }
 
 /// Save a matrix as a grayscale image (format from the file extension), clamping to `[0, 1]`.
-pub fn save_grayscale(m: &Mat, path: impl AsRef<Path>) -> Result<()> {
+pub fn save_grayscale(m: MatRef<'_>, path: impl AsRef<Path>) -> Result<()> {
     mat_to_gray(m).save(path)?;
     Ok(())
 }
 
 /// Average a factor-`k` block of pixels into one, shrinking the image (cheap anti-aliased resize).
-pub fn downsample(m: &Mat, k: usize) -> Mat {
-    assert!(k >= 1);
+///
+/// # Panics
+///
+/// If `k` is zero.
+pub fn downsample(m: MatRef<'_>, k: usize) -> Mat {
+    assert!(k >= 1, "downsample factor must be at least 1");
     let (r, c) = (m.nrows() / k, m.ncols() / k);
     Mat::from_fn(r, c, |i, j| {
         let mut s = 0.0;
@@ -84,7 +88,7 @@ mod tests {
     #[test]
     fn round_trip() {
         let m = Mat::from_fn(3, 4, |i, j| (i * 4 + j) as f64 / 11.0);
-        let back = gray_to_mat(&mat_to_gray(&m));
+        let back = gray_to_mat(&mat_to_gray(m.as_ref()));
         for i in 0..3 {
             for j in 0..4 {
                 assert!((m[(i, j)] - back[(i, j)]).abs() < 1.0 / 255.0);

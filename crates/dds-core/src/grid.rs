@@ -15,6 +15,10 @@ pub fn linspace(start: f64, end: f64, n: usize) -> Vec<f64> {
 }
 
 /// Points from `start` up to (not including) `end` with spacing `step` (like `np.arange`).
+///
+/// # Panics
+///
+/// If `step` is zero.
 pub fn arange(start: f64, end: f64, step: f64) -> Vec<f64> {
     assert!(step != 0.0, "step must be non-zero");
     let n = ((end - start) / step).ceil().max(0.0) as usize;
@@ -52,7 +56,7 @@ mod tests {
     fn meshgrid_shape() {
         let (x, y) = meshgrid(&[1.0, 2.0, 3.0], &[10.0, 20.0]);
         assert_eq!((x.nrows(), x.ncols()), (2, 3));
-        assert_eq!(x[(1, 2)], 3.0);
-        assert_eq!(y[(1, 2)], 20.0);
+        assert_relative_eq!(x[(1, 2)], 3.0);
+        assert_relative_eq!(y[(1, 2)], 20.0);
     }
 }
