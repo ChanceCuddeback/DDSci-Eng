@@ -83,7 +83,7 @@ impl Figure {
         self
     }
 
-    fn total_size(&self) -> (u32, u32) {
+    pub(crate) fn total_size(&self) -> (u32, u32) {
         let title_h = if self.title.is_some() { 50 } else { 0 };
         (
             self.panel_size.0 * self.cols as u32,
@@ -109,7 +109,7 @@ impl Figure {
         }
     }
 
-    fn render<DB: DrawingBackend>(&self, root: &DrawingArea<DB, Shift>) -> Result<()> {
+    pub(crate) fn render<DB: DrawingBackend>(&self, root: &DrawingArea<DB, Shift>) -> Result<()> {
         root.fill(&WHITE).map_err(draw_err)?;
         let body = match &self.title {
             Some(t) => root.titled(t, ("sans-serif", 30)).map_err(draw_err)?,

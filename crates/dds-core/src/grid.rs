@@ -31,7 +31,18 @@ pub fn logspace(start: f64, end: f64, n: usize) -> Vec<f64> {
 pub fn arange(start: f64, end: f64, step: f64) -> Vec<f64> {
     assert!(step != 0.0, "step must be non-zero");
     let n = ((end - start) / step).ceil().max(0.0) as usize;
-    (0..n).map(|i| start + step * i as f64).collect()
+    // NumPy's fill rule, so grids match the notebooks bit for bit: the first two
+    // values are `start` and `start + step`; later ones use the step actually
+    // realized between them, `(start + step) − start`.
+    let second = start + step;
+    let delta = second - start;
+    (0..n)
+        .map(|i| match i {
+            0 => start,
+            1 => second,
+            _ => start + i as f64 * delta,
+        })
+        .collect()
 }
 
 /// 2-D coordinate matrices `(X, Y)` with `X[(i, j)] = x[j]` and `Y[(i, j)] = y[i]`

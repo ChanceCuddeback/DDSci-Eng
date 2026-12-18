@@ -319,6 +319,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch02-fourier"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+ "rand 0.10.5",
+ "rand_distr 0.6.0",
+]
+
+[[package]]
 name = "ch08-cartpole-app"
 version = "0.1.0"
 dependencies = [
@@ -617,6 +628,8 @@ dependencies = [
 name = "dds-examples"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "dds-core",
  "npyz 0.9.1",
 ]
 
@@ -635,6 +648,7 @@ version = "0.1.0"
 dependencies = [
  "approx",
  "dds-core",
+ "dds-dynamics",
  "num-complex",
  "rustfft",
 ]

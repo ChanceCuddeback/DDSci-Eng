@@ -5,7 +5,7 @@
 //! |---|---|---|
 //! | [`core`] | `dds-core` | shared types, grids, image I/O |
 //! | `decomp` | `dds-decomp` | 1: SVD, PCA, randomized SVD |
-//! | `spectral` | `dds-spectral` | 2: FFT, PSD, spectral derivatives |
+//! | `spectral` | `dds-spectral` | 2: Fourier series, FFT, spectral PDEs, spectrograms, wavelets |
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
 //! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, ERA |

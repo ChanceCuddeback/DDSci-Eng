@@ -70,6 +70,26 @@ pub fn vstack(blocks: &[MatRef<'_>]) -> Mat {
     out
 }
 
+/// Every entry, column by column (faer's storage order).
+pub fn entries(a: MatRef<'_>) -> impl Iterator<Item = f64> + '_ {
+    a.col_iter().flat_map(|col| col.iter().copied())
+}
+
+/// Largest absolute entry, `max |a_ij|` (0 for an empty matrix).
+pub fn max_abs(a: MatRef<'_>) -> f64 {
+    entries(a).fold(0.0, |m, v| m.max(v.abs()))
+}
+
+/// Smallest and largest finite entries, or `None` if there are none.
+pub fn min_max(a: MatRef<'_>) -> Option<(f64, f64)> {
+    entries(a)
+        .filter(|v| v.is_finite())
+        .fold(None, |acc, v| match acc {
+            None => Some((v, v)),
+            Some((lo, hi)) => Some((lo.min(v), hi.max(v))),
+        })
+}
+
 /// Mean of each row (returns a column of length `nrows`).
 pub fn row_means(a: MatRef<'_>) -> Vec<f64> {
     a.row_iter()
@@ -187,6 +207,21 @@ pub fn expm(a: MatRef<'_>) -> Mat {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn entry_helpers() {
+        let a = Mat::from_fn(2, 3, |i, j| {
+            if (i, j) == (1, 2) {
+                f64::NAN
+            } else {
+                i as f64 - 2.0 * j as f64
+            }
+        });
+        assert_eq!(entries(a.as_ref()).count(), 6);
+        assert_eq!(min_max(a.as_ref()), Some((-4.0, 1.0)));
+        assert!((max_abs(Mat::from_fn(1, 2, |_, j| [0.5, -2.0][j]).as_ref()) - 2.0).abs() < 1e-15);
+        assert_eq!(min_max(Mat::zeros(0, 0).as_ref()), None);
+    }
+
     use super::*;
     use approx::assert_relative_eq;
 

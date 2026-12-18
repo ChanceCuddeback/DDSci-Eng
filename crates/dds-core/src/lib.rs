@@ -4,15 +4,20 @@
 //! so downstream crates (and your own projects) use exactly the same version.
 //!
 //! * [`grid`]: `linspace`, `logspace`, `arange`, `meshgrid`.
+//! * [`interp`]: cubic splines (SciPy's `CubicSpline` / `interp1d(kind='cubic')`).
 //! * [`image_io`]: grayscale images to and from matrices.
 //! * [`matlab`]: numeric arrays from MATLAB `.mat` files.
-//! * [`linalg`]: small helpers missing from faer (rank, norms, column/row ops).
+//! * [`linalg`]: small helpers missing from faer (rank, norms, entry-wise max/min,
+//!   column/row ops).
+//! * [`stats`]: mean and median with `NumPy` semantics.
 
 pub mod error;
 pub mod grid;
 pub mod image_io;
+pub mod interp;
 pub mod linalg;
 pub mod matlab;
+pub mod stats;
 
 pub use error::{Error, Result};
 pub use faer;

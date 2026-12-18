@@ -1,6 +1,6 @@
 [package]
 name = "dds"
-description = "Data-driven science and engineering toolkit: decompositions, Fourier analysis, dynamics, control, system identification, plotting"
+description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, dynamics, control, system identification, plotting"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
