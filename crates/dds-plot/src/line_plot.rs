@@ -229,7 +229,9 @@ impl LinePlot {
         });
         let (xr, yr) = (x.0..x.1, y.0..y.1);
         // Ticks within round-off of zero (e.g. -0.4 + 2 * 0.2) print as "0".
-        let spans = ((x.1 - x.0).abs(), (y.1 - y.0).abs());
+        // Only on linear axes: a log axis never has a tick at zero.
+        let span = |lo: f64, hi: f64, log: bool| if log { 0.0 } else { (hi - lo).abs() };
+        let spans = (span(x.0, x.1, self.log_x), span(y.0, y.1, self.log_y));
         match (self.log_x, self.log_y) {
             (false, false) => self.draw_with(area, xr, yr, spans),
             (false, true) => self.draw_with(area, xr, yr.log_scale(), spans),
