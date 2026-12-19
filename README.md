@@ -38,6 +38,11 @@ crates/
   dds-sysid/      Ch 7: exact DMD, SINDy (polynomial libraries, sequentially thresholded
                   least squares, simulable models), EDMD, HAVOK; Ch 9: Hankel matrices,
                   snapshot shift pairs, ERA, OKID
+  dds-nn/         Ch 6: small neural-network library on faer alone: dense, 2-D convolution
+                  and max-pooling layers; linear/step/logistic/tanh/ReLU/radbas/softmax
+                  activations; MSE and cross-entropy; backpropagation with a finite-difference
+                  gradient check; SGD (mini-batch, momentum) and Adam with Keras' update
+                  rules; seeded init and shuffling, early stopping, mapminmax scaling
   dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
   dds-interp/     Ch 12: gappy POD (optionally quadrature-weighted) with κ(M), greedy
                   sensor placement (min condition number, diagonal-dominance proxy),
@@ -64,6 +69,8 @@ examples/
   ch04-regression/ line_fits, gradient_descent (4.1–4.2); over_under_determined (4.3);
                   compare_regression (4.4); cross_validate (4.5); kfold_validation (4.6);
                   kl_divergence, aic_bic (4.7)
+  ch06-nn/        dog_cat_linear (6.1); activations, dog_cat_patternnet (6.2); backprop (6.3);
+                  sgd_surface (6.4); letters_cnn (6.5); lorenz_nn (6.6)
   ch07-dynamics/  lorenz, logistic_map (7.1); dmd_cylinder (7.2); sindy_lorenz (7.3);
                   koopman_slow_manifold (7.4); havok_lorenz (7.5)
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
@@ -114,6 +121,9 @@ cargo run -p ch04-regression --bin line_fits         # -> output/ch04/*.png
 cargo run -p ch04-regression --bin aic_bic -- --trials 1000
 cargo run --release -p ch04-regression --bin compare_regression   # ~80 s: 600 fits of a degree-19 library
 cargo run --release -p ch04-regression --bin kfold_validation -- --sklearn   # the notebook's LASSO
+cargo run -p ch06-nn --bin dog_cat_linear           # Figs 6.3–6.4 -> output/ch06/*.png
+cargo run --release -p ch06-nn --bin letters_cnn    # ~30 s: CNN on the letters A/B/C (Codes 6.4–6.6)
+cargo run --release -p ch06-nn --bin lorenz_nn      # ~1 min: NN flow map of Lorenz (Figs 6.14–6.17)
 cargo run --release -p ch07-dynamics --bin dmd_cylinder   # -> output/ch07/*.png (needs DATA/VORTALL.mat)
 cargo run --release -p ch07-dynamics --bin sindy_lorenz
 cargo run --release -p ch07-dynamics --bin havok_lorenz   # ~45 s: SVD of a 100 × 49 900 Hankel matrix
@@ -191,6 +201,23 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
     standardizes by default, and only the standardized fit finds the book's quadratic
     model. Its "Thresholded" panel plots the unthresholded loadings (`Atot`, not
     `Atot2`).
+- **Ch 6 (neural networks)**:
+  - Eqs. 6.16, 6.21 and 6.22 update the weights by `+δ ∂E/∂w`, which climbs the
+    error; gradient descent subtracts (Eqs. 6.26 and 6.29 have the right sign).
+    `backprop` runs the book's Fig. 6.10 example with the sign corrected.
+  - Code 6.3 (SGD) draws new indices `ind1, ind2` each step but keeps interpolating on
+    the first subgrid `i1, i2`, so it is gradient descent on one fixed 100-point
+    interpolant. `CH06_SEC04_1` redraws `i1, i2` but keeps the old values `F[i1, i2]`,
+    and passes row (y) indices as x-coordinates to `interp2d`. `sgd_surface` draws a
+    new subgrid each step; `--fixed-batch` reproduces the printed code.
+  - `CH06_SEC06_1_NNLorenz` cannot train: its last layer has 10 outputs for 3-D
+    targets, it fits a regression with `categorical_crossentropy`, and its `logsig`
+    and `radbas` activations go through `K.eval`, which cuts the gradient. It also has
+    no prediction step (Code 6.9). `CH06_SEC01_1_NN` stops before Code 6.2
+    ("To be implemented: Python version of Matlab's patternnet()").
+  - Keras' `Adam` computes the bias correction `√(1 − β₂ᵗ) / (1 − β₁ᵗ)` with β₁, β₂
+    rounded to float32, even for float64 models, so its first step is 6.7e-6 shorter
+    (relative) than the formula. `dds_nn::Adam` uses the exact values.
 - **Ch 7 notebooks**: `CH07_SEC04_Koopman` and `CH07_SEC05_HAVOK_Lorenz` stop before
   their figures: the Koopman notebook plots the analytic embedding but never fits it to
   data, and the HAVOK notebook ends after the regression (`koopman_slow_manifold` adds
@@ -289,6 +316,21 @@ convex objective). The elastic net matches scikit-learn's `ElasticNet` to roundi
 square-root LASSO agrees with cvxpy to 1e-5 and reaches a slightly lower objective.
 On the degree-19 library of Sec. 4.4, `pinv` agrees with NumPy's to 1e-6; that
 library's condition number limits the agreement.
+
+`py/ch06_nn_reference.py` fixes everything random (weights, inputs, targets) for three
+small networks: dense tanh/logistic/softmax with cross-entropy, dense ReLU/radbas/linear
+with MSE, and conv–ReLU–max-pool–softmax. Forward passes, losses and backpropagated
+gradients agree with a NumPy implementation and with Keras (float64, `GradientTape`) to
+3e-16; three steps of SGD with momentum and of Adam agree with NumPy to 1e-14, one
+SGD step with Keras to 1e-16 (one Adam step to 6.7e-6, see the errata). The Code 6.1
+pseudo-inverse classifier agrees with NumPy to 4e-15 and the notebook's scikit-learn
+`Lasso()` to 4e-4 (scikit-learn's loose default tolerance; same 51 nonzero pixels).
+Training runs are compared only statistically: the letters CNN of Sec. 6.5 reaches
+90.4–93.3% test accuracy here (3 seeds each with MATLAB's `sgdm` defaults or the
+notebook's Keras defaults) against 88.4–92.3% for Keras (3 seeds,
+`pixi run -e ml python py/ch06_nn_reference.py --train`) and "approximately 93%" in
+the book. The Keras arrays need the `ml` environment; `export-ref` exports the NumPy
+ones and the Keras test is skipped without them.
 
 `py/ch07_dynamics_reference.py` reruns the Ch 7 notebooks and exports their Lorenz
 trajectories, so the Rust fits see the same data. DMD of the cylinder wake agrees with
