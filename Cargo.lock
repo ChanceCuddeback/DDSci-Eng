@@ -1387,6 +1387,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch12-interp"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+ "rand 0.10.5",
+ "rustfft",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2561,6 +2572,7 @@ dependencies = [
  "dds-core",
  "dds-decomp",
  "dds-dynamics",
+ "dds-interp",
  "dds-mlc",
  "dds-plot",
  "dds-regression",
@@ -2615,6 +2627,15 @@ dependencies = [
  "anyhow",
  "dds-core",
  "npyz 0.9.1",
+]
+
+[[package]]
+name = "dds-interp"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-core",
+ "dds-sparse",
 ]
 
 [[package]]

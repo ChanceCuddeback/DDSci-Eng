@@ -9,7 +9,7 @@ reusable Rust library plus one example package per chapter.
 crates/
   dds/            umbrella crate: re-exports everything behind Cargo features
   dds-core/       Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
-                  expm/solve/inv/pinv/rank, MATLAB backslash (basic solution from
+                  expm/solve/inv/pinv/rank/cond, MATLAB backslash (basic solution from
                   column-pivoted QR), cubic splines, entry-wise helpers (max_abs,
                   min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
   dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA;
@@ -39,6 +39,10 @@ crates/
                   least squares, simulable models), EDMD, HAVOK; Ch 9: Hankel matrices,
                   snapshot shift pairs, ERA, OKID
   dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
+  dds-interp/     Ch 12: gappy POD (optionally quadrature-weighted) with κ(M), greedy
+                  sensor placement (min condition number, diagonal-dominance proxy),
+                  maximal-variance candidates (mode extrema), DEIM and Q-DEIM indices and
+                  the DEIM projector U (PᵀU)⁻¹ for real or complex bases
   dds-rom/        Ch 11 (1st ed.): POD of real or complex snapshots (energy/rank selection,
                   projection, quadrature-weighted POD), POD-Galerkin ROMs of
                   `u_t = L u + γ|u|²u` with the cubic term as an offline tensor,
@@ -72,6 +76,9 @@ examples/
   ch11-rom/       fourier_gaussian (11.1); harmonic_oscillator (11.2); soliton_rom (11.3);
                   translation, spiral (11.5). 1st-edition Ch 11; `ch11-rl` is the 2nd
                   edition's reinforcement-learning chapter
+  ch12-interp/    gappy_reconstruction (12.1); gappy_convergence (12.2);
+                  condition_placement (12.3); variance_placement (12.4);
+                  deim_harmonic (12.5); deim_nls (12.6, with Q-DEIM)
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -124,6 +131,8 @@ cargo run -p ch10-data-driven-control --bin esc_rhp_zero # Fig 10.21
 cargo run -p ch11-rom --bin harmonic_oscillator   # Figs 11.2–11.3 -> output/ch11/*.png
 cargo run -p ch11-rom --bin soliton_rom           # Figs 11.4–11.5 + NLS POD-Galerkin ROMs
 cargo run -p ch11-rom --bin spiral                # Figs 11.9–11.13
+cargo run -p ch12-interp --bin condition_placement    # Figs 12.8–12.11 -> output/ch12/*.png
+cargo run -p ch12-interp --bin deim_nls               # Fig 12.16: NLS POD–DEIM ROM, Q-DEIM
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
@@ -200,6 +209,32 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   block is a step ("Step in J"); `esc_rhp_zero` uses the step.
 - **Code 10.1** is cut off in the PDF after the `lsim` line; the cost is the LQR
   cost stated in the text, `J = ∫ Q (1 − y)² + R u² dt` (rectangle rule).
+- **Ch 12 (gappy POD, DEIM)**:
+  - Code 12.5 (and `CH12_SEC03_1`, `CH12_SEC04_1`) loops over `n − jsense` candidate
+    sensors (`n − jsense − 1` in Python) at step `jsense`, so the last free grid point
+    is never tried. `dds_interp::greedy_placement` tries all of them.
+  - The text for the condition-number proxy (Sec. 12.3) prints the wrong two lines of
+    code (`nall=setdiff(nall,ns)` and `P=zeros(n,1); P(ns)=1;`). The change is
+    `con = 2*sum(diag(M2)) - sum(M2(:))` with `argmax`, as in the notebook.
+  - Until 10 sensors are placed for the 10-mode basis, `M` is singular and `κ(M)` is
+    rounding noise, so the first nine condition-number choices depend on the
+    floating-point details. The book's first four sensors are x23, x52, x37, x77;
+    NumPy picks x59, x42, x28, x72 and `condition_placement` x23, x68, x76, x51.
+    From the tenth sensor on, NumPy and Rust agree step for step (`κ` to 1e-14). The
+    proxy reproduces the book's x37, x38, x36, x31 exactly.
+  - `CH12_SEC02_1` and `CH12_SEC04_1` draw sensors with `np.random.choice(n, k)`,
+    i.e. *with* replacement, where the book's `randsample(n, k)` draws without. The
+    Sec. 12.2 notebook also appends `Cfull` instead of `log(Cfull)` to the
+    condition-number bars, and `CH12_SEC04_1` uses all 55 extrema for bar (c) of
+    Fig. 12.14 (the caption says a random 20) and sorts the 100 errors and condition
+    numbers separately for bar (d). The notebooks call `np.math.factorial`, which
+    NumPy 2.0 removed.
+  - The DEIM notebooks project with `Psi.T` where MATLAB's `Psi'` is the conjugate
+    transpose. That is wrong for complex POD modes; it works only because LAPACK
+    returns nearly real modes for the NLS data (|Im Ψ| < 0.007).
+  - Sec. 12.6 calls `ode45` a "4th-order Runge-Kutta routine"; it is the adaptive
+    Dormand–Prince 4(5) pair. The rank-3 DEIM ROM reproduces `|u|` to 3% but drifts in
+    phase: the error in `u` itself is 36% by `t = 2π` (in NumPy too).
 
 - **Ch 11 notebooks (1st edition)**: `CH11_SEC02_1_HarmonicOscillator` writes the
   third Hermite polynomial as `4x²` instead of `4x² − 2`, so its "Gauss–Hermite mode 3"
@@ -267,6 +302,13 @@ NumPy POD-Galerkin ROM of the `N = 2` soliton. The Schrödinger solutions (integ
 RK4 at Δt = 5e-4) agree to 1.5e-8 or better and their singular values to 1e-9; the
 `r = 2` ROM prediction agrees to 2e-9; Fig. 11.1 errors, Gauss–Hermite functions and
 the translation and spiral singular values agree to rounding (1e-11 or better).
+
+`py/ch12_interp_reference.py` re-runs the Ch 12 notebooks with fixed masks. Given
+NumPy's harmonic-oscillator modes, the gappy matrices, fits and condition numbers agree
+to 1e-14, the greedy placements step for step once `M` has full rank, the proxy and
+extrema selections exactly. The modes themselves agree to 1e-4 (both take 9th-order
+FFT derivatives, which amplify rounding). The NLS snapshots agree with SciPy's DOP853
+at rtol 1e-11 to 1e-7, and the DEIM ROM to 4e-8; the DEIM and Q-DEIM points match.
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use

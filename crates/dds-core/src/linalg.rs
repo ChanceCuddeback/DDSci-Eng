@@ -24,6 +24,20 @@ pub fn rank(a: MatRef<'_>, tol: Option<f64>) -> Result<usize> {
     Ok(s.iter().filter(|&&x| x > tol).count())
 }
 
+/// 2-norm condition number `κ(A) = σ_max / σ_min` from the singular values
+/// (`np.linalg.cond(A)` and MATLAB's `cond(A)`). For a rectangular `A` it uses the
+/// `min(m, n)` singular values; an exactly singular `A` gives `+∞`.
+pub fn cond(a: MatRef<'_>) -> Result<f64> {
+    let s = a.singular_values()?;
+    let smax = s.iter().copied().fold(0.0, f64::max);
+    let smin = s.iter().copied().fold(f64::INFINITY, f64::min);
+    Ok(if smin > 0.0 {
+        smax / smin
+    } else {
+        f64::INFINITY
+    })
+}
+
 /// Horizontally concatenate matrices with equal row counts: `[A B C ...]`.
 ///
 /// # Panics
@@ -327,6 +341,13 @@ mod tests {
 
     use super::*;
     use approx::assert_relative_eq;
+
+    #[test]
+    fn cond_of_diagonal_and_singular() {
+        let d = diag(&[4.0, -0.5, 2.0]);
+        assert_relative_eq!(cond(d.as_ref()).unwrap(), 8.0, epsilon = 1e-12);
+        assert!(cond(Mat::zeros(2, 2).as_ref()).unwrap().is_infinite());
+    }
 
     #[test]
     fn rank_of_outer_product_is_one() {

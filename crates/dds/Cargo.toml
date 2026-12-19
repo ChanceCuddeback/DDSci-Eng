@@ -1,13 +1,13 @@
 [package]
 name = "dds"
-description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, sparsity, regression and model selection, dynamics, control, system identification, reduced-order models, plotting"
+description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, sparsity, regression and model selection, dynamics, control, system identification, reduced-order models, interpolation for parametric ROMs, plotting"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [features]
-default = ["decomp", "spectral", "sparse", "regression", "dynamics", "control", "sysid", "mlc", "rom", "plot"]
+default = ["decomp", "spectral", "sparse", "regression", "dynamics", "control", "sysid", "mlc", "rom", "interp", "plot"]
 decomp = ["dep:dds-decomp"]
 spectral = ["dep:dds-spectral"]
 sparse = ["dep:dds-sparse"]
@@ -17,6 +17,7 @@ control = ["dep:dds-control"]
 sysid = ["dep:dds-sysid"]
 mlc = ["dep:dds-mlc"]
 rom = ["dep:dds-rom"]
+interp = ["dep:dds-interp"]
 plot = ["dep:dds-plot"]
 
 [dependencies]
@@ -30,6 +31,7 @@ dds-control = { workspace = true, optional = true }
 dds-sysid = { workspace = true, optional = true }
 dds-mlc = { workspace = true, optional = true }
 dds-rom = { workspace = true, optional = true }
+dds-interp = { workspace = true, optional = true }
 dds-plot = { workspace = true, optional = true }
 
 [lints]
