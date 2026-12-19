@@ -21,6 +21,7 @@ dds-mlc = { path = "crates/dds-mlc" }
 dds-plot = { path = "crates/dds-plot" }
 dds-sparse = { path = "crates/dds-sparse" }
 dds-regression = { path = "crates/dds-regression" }
+dds-rl = { path = "crates/dds-rl" }
 
 # External (pinned to minor version: 0.x crates break on minor bumps)
 faer = "0.24"
@@ -41,6 +42,9 @@ eframe = { version = "0.38", default-features = false, features = ["default_font
 egui = "0.38"
 egui_plot = "0.39"
 approx = "0.7"
+
+# Deep learning (examples only; never a library dependency). Needs Rust 1.95.
+burn = { version = "0.22", default-features = false, features = ["std", "flex", "optim"] }
 
 # Lint policy (see .claude/skills/rust-skills/rules/lint-*.md). Every member
 # opts in with `[lints] workspace = true`. Override one item with
