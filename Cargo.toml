@@ -25,6 +25,7 @@ dds-rl = { path = "crates/dds-rl" }
 dds-nn = { path = "crates/dds-nn" }
 dds-interp = { path = "crates/dds-interp" }
 dds-rom = { path = "crates/dds-rom" }
+dds-classify = { path = "crates/dds-classify" }
 
 # External (pinned to minor version: 0.x crates break on minor bumps)
 faer = "0.24"
