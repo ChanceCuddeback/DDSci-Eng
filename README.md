@@ -27,6 +27,9 @@ crates/
   dds-regression/ Ch 4: Nelder–Mead (SciPy `fmin`), Brent, steepest/alternating descent,
                   L-BFGS; polynomial libraries, E∞/E₁/E₂ line fits; ridge, Huber;
                   k-fold splits; KL divergence, AIC/BIC, AR(p) fits
+  dds-classify/   Ch 5: k-means (Lloyd, k-means++), hierarchical clustering (7 linkages,
+                  dendrogram coordinates, flat clusters), GMM by EM, LDA/QDA, linear and
+                  kernel SVM (libsvm SMO), CART trees, random forests, stratified k-fold
   dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum,
                   the logistic map and the slow-manifold system of Sec. 7.4
   dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
@@ -64,6 +67,9 @@ examples/
   ch04-regression/ line_fits, gradient_descent (4.1–4.2); over_under_determined (4.3);
                   compare_regression (4.4); cross_validate (4.5); kfold_validation (4.6);
                   kl_divergence, aic_bic (4.7)
+  ch05-classify/  iris_features, dogcat_features (5.1); supervised_unsupervised (5.2);
+                  kmeans (5.3); dendrogram (5.4); gmm (5.5); lda (5.6); svm (5.7);
+                  trees (5.8)
   ch07-dynamics/  lorenz, logistic_map (7.1); dmd_cylinder (7.2); sindy_lorenz (7.3);
                   koopman_slow_manifold (7.4); havok_lorenz (7.5)
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
@@ -114,6 +120,9 @@ cargo run -p ch04-regression --bin line_fits         # -> output/ch04/*.png
 cargo run -p ch04-regression --bin aic_bic -- --trials 1000
 cargo run --release -p ch04-regression --bin compare_regression   # ~80 s: 600 fits of a degree-19 library
 cargo run --release -p ch04-regression --bin kfold_validation -- --sklearn   # the notebook's LASSO
+cargo run -p ch05-classify --bin kmeans              # -> output/ch05/*.png
+cargo run -p ch05-classify --bin dendrogram -- 3     # optional seed for the random data
+cargo run --release -p ch05-classify --bin trees     # incl. the census tree and a 500-tree forest
 cargo run --release -p ch07-dynamics --bin dmd_cylinder   # -> output/ch07/*.png (needs DATA/VORTALL.mat)
 cargo run --release -p ch07-dynamics --bin sindy_lorenz
 cargo run --release -p ch07-dynamics --bin havok_lorenz   # ~45 s: SVD of a 100 × 49 900 Hankel matrix
@@ -254,6 +263,28 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   complex. `GalerkinRom` projects with `Ψ*`, which reduces to the book's equations
   for real orthonormal modes. Even so, the `r = 2` ROM drifts in phase as the book
   says: 44% relative error at `t = 2π` (`r = 4`: 3.5%).
+- **Ch 5 (1st edition)**:
+  - Code 5.12 (and the notebook) cross-validates LDA with the cats offset by 60
+    instead of 80, so the "cats" include 20 dogs, and its error formula counts each
+    error twice. With both slips it reports 45.1%. Fixing the offset alone gives 29.7%,
+    and fixing the count alone gives 22.5%. With both fixed the mean error is 14.8%
+    (`lda` prints all four).
+  - The book's iris tree splits petal length at 2.35; CART midpoints give 2.45.
+  - Fig. 5.1's caption says "the first three" features, but Code 5.1 plots columns
+    1, 2 and 4.
+  - The notebook's census bar chart assigns its labels to the wrong bars. It also
+    averages the one-hot importances of each variable where they should be summed.
+  - MATLAB's `fitcsvm(..., 'KernelFunction', 'rbf')` uses γ = 1; the notebook's
+    `SVC(kernel='rbf', gamma='auto')` uses γ = 1/20. `svm` runs both.
+  - The notebook displays the dog/cat images mirrored, and its histograms use
+    `np.histogram` bins instead of MATLAB's `hist` centers. `dogcat_features` follows
+    MATLAB in both.
+  - SVD signs are arbitrary. LAPACK and faer pick different signs for 16 of the 21
+    leading raw modes. `ch05_classify::orient_dogs_low` flips each mode so the dogs
+    load lower than the cats, which reproduces the book's signs.
+  - The two-component GMM has several local maxima. From a k-means++ start the Rust
+    EM gets close to the book's fit (AIC −792.65 vs −792.81). scikit-learn started
+    from the true split reaches 0.45/0.55 and AIC −789.7.
 
 ## Comparing against the Python reference
 
@@ -289,6 +320,25 @@ convex objective). The elastic net matches scikit-learn's `ElasticNet` to roundi
 square-root LASSO agrees with cvxpy to 1e-5 and reaches a slightly lower objective.
 On the degree-19 library of Sec. 4.4, `pinv` agrees with NumPy's to 1e-6; that
 library's condition number limits the agreement.
+
+`py/ch05_classify_reference.py` exports Ch 5 results from NumPy, SciPy and
+scikit-learn. Given the same data and starting points, the deterministic algorithms
+agree to rounding:
+- k-means (Lloyd, as scikit-learn implements it) gives the same labels and iteration
+  counts, with centers within 7e-16.
+- All seven SciPy linkages give the same merge order, with heights within 3e-16.
+- The dendrogram leaves, coordinates, colors and flat clusters are identical.
+- The GMM fitted by EM agrees to 1e-15, iteration count included.
+- The SVD features agree to 3e-13 up to sign.
+- libsvm decision values agree to 1e-8 for the linear kernel and 7e-7 for RBF
+  (libsvm's stopping rule). The support sets are the same.
+- The CART trees have the same node sizes and impurities to 1e-14. Their thresholds
+  agree to 3e-8, because scikit-learn rounds the data to float32.
+- LDA and QDA agree to 1e-15 after rescaling the covariance normalization:
+  scikit-learn uses 1/n, MATLAB and `dds-classify` use 1/(n − K).
+
+Random forests can only agree statistically. Their 10-fold accuracies are 0.931
+(dds) and 0.930 (scikit-learn). The census importances differ by up to 0.013.
 
 `py/ch07_dynamics_reference.py` reruns the Ch 7 notebooks and exports their Lorenz
 trajectories, so the Rust fits see the same data. DMD of the cylinder wake agrees with
@@ -336,8 +386,9 @@ let x10 = svd.reconstruct(10);
 ## Conventions
 
 - `Mat` is `faer::Mat<f64>` (column-major). `dds::faer` re-exports the exact faer version.
-- Snapshot/data matrices store **states as columns** (DMD, SINDy, POD), except `Pca`,
-  which takes **observations as rows** like the book's PCA section.
+- Snapshot/data matrices store **states as columns** (DMD, SINDy, POD), except `Pca`
+  and `dds-classify`, which take **observations as rows** like the book's PCA and
+  classification sections (and scikit-learn).
 - Images load as grayscale matrices in `[0, 1]`, with pixel `(row, col)` at entry `(row, col)`.
 - Library crates return `dds_core::Result`; examples use `anyhow`.
 - `grid::arange` uses NumPy's fill rule, so grids match the notebooks bit for bit.

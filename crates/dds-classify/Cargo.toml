@@ -1,0 +1,17 @@
+[package]
+name = "dds-classify"
+description = "Clustering and classification: k-means, hierarchical clustering, Gaussian mixtures, LDA/QDA, SVM, CART trees and random forests (Brunton & Kutz, Ch. 5)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dds-core.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+approx.workspace = true
+
+[lints]
+workspace = true
