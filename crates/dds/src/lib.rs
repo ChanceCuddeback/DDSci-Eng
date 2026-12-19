@@ -12,6 +12,7 @@
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
 //! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, ERA |
 //! | `mlc` | `dds-mlc` | 10: genetic algorithms, extremum-seeking control |
+//! | `rom` | `dds-rom` | 11: POD, Galerkin reduced-order models, symmetry alignment |
 //! | `plot` | `dds-plot` | figures |
 //!
 //! In another project:
@@ -35,6 +36,8 @@ pub use dds_mlc as mlc;
 pub use dds_plot as plot;
 #[cfg(feature = "regression")]
 pub use dds_regression as regression;
+#[cfg(feature = "rom")]
+pub use dds_rom as rom;
 #[cfg(feature = "sparse")]
 pub use dds_sparse as sparse;
 #[cfg(feature = "spectral")]
@@ -55,6 +58,8 @@ pub mod prelude {
     pub use dds_dynamics::{Dynamics, linearize, rk4, rk4_controlled};
     #[cfg(feature = "plot")]
     pub use dds_plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+    #[cfg(feature = "rom")]
+    pub use dds_rom::{GalerkinRom, Pod};
     #[cfg(feature = "sparse")]
     pub use dds_sparse::{BpOptions, basis_pursuit, cosamp, lasso, rpca};
 }

@@ -82,6 +82,30 @@ impl SpectralGrid {
         uhat.iter().map(|c| c.re / n).collect()
     }
 
+    /// Forward DFT of a complex signal on this grid, in place.
+    ///
+    /// # Panics
+    ///
+    /// If `u.len()` differs from the grid size.
+    pub fn fft_complex_in_place(&self, u: &mut [C64]) {
+        assert_eq!(u.len(), self.len(), "signal length differs from grid");
+        self.forward.process(u);
+    }
+
+    /// Inverse DFT (normalized by `1/n`) of a complex spectrum on this grid, in place.
+    ///
+    /// # Panics
+    ///
+    /// If `uhat.len()` differs from the grid size.
+    pub fn ifft_complex_in_place(&self, uhat: &mut [C64]) {
+        assert_eq!(uhat.len(), self.len(), "spectrum length differs from grid");
+        self.inverse.process(uhat);
+        let n = uhat.len() as f64;
+        for c in uhat {
+            *c /= n;
+        }
+    }
+
     /// `order`-th derivative of a spectrum: multiply by `(iκ)^order` and invert.
     ///
     /// The result is the real part, as in the book's notebooks. For odd orders the
