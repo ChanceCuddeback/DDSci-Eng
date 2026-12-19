@@ -8,6 +8,7 @@
 //! | `spectral` | `dds-spectral` | 2: Fourier series, FFT, spectral PDEs, spectrograms, wavelets |
 //! | `sparse` | `dds-sparse` | 3: compressed sensing, LASSO, robust PCA, sensor placement |
 //! | `regression` | `dds-regression` | 4: curve fitting, optimizers, ridge/Huber, cross-validation, AIC/BIC |
+//! | `classify` | `dds-classify` | 5: k-means, dendrograms, GMM/EM, LDA/QDA, SVM, trees and random forests |
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
 //! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, EDMD, HAVOK, ERA/OKID |
@@ -25,6 +26,8 @@
 pub use dds_core as core;
 pub use dds_core::{Error, Mat, MatRef, Result, faer};
 
+#[cfg(feature = "classify")]
+pub use dds_classify as classify;
 #[cfg(feature = "control")]
 pub use dds_control as control;
 #[cfg(feature = "decomp")]
