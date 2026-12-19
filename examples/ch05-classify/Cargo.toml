@@ -1,0 +1,16 @@
+[package]
+name = "ch05-classify"
+description = "Chapter 5 (clustering and classification) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+
+[lints]
+workspace = true
