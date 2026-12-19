@@ -17,8 +17,10 @@ crates/
                   Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
                   (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm;
                   Ch 9: discrete models + dlyap, Hankel singular values, balanced
-                  truncation, balanced POD
+                  truncation, balanced POD; Butterworth filters and sample-by-sample
+                  IIR / discretized transfer functions (Ch 10)
   dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs, ERA, OKID (DMD/SINDy to come)
+  dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
   dds-plot/       Figure grids of line plots (linear/log axes) and matrix images (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
@@ -29,6 +31,7 @@ examples/
                   lqg_robustness (8.8)
   ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
   ch09-balanced/  gramian_ellipses, balanced_truncation, era_okid, okid_impulse
+  ch10-data-driven-control/  ga_pid (10.2); esc_static, esc_rhp_zero (10.3)
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -38,6 +41,7 @@ output/           generated figures and reference arrays (not committed)
 ```
 
 Dependency direction: `dds-core` ← `dds-decomp`, `dds-control` ← `dds-sysid`;
+`dds-core` ← `dds-control` ← `dds-mlc`;
 everything else depends only on `dds-core`; `dds` depends on all of them.
 
 ## Setup
@@ -62,6 +66,9 @@ cargo run -p ch08-control --bin lqg_robustness        # Doyle 1978: LQR vs LQG m
 cargo run -p ch08-cartpole-app --release          # interactive cart-pendulum (egui)
 cargo run -p ch09-balanced --bin balanced_truncation  # Figs 9.3–9.4 -> output/ch09/*.png
 cargo run -p ch09-balanced --bin era_okid             # Figs 9.6–9.7
+cargo run -p ch10-data-driven-control --bin ga_pid       # Figs 10.11–10.15 -> output/ch10/*.png
+cargo run -p ch10-data-driven-control --bin esc_static   # Figs 10.18–10.19
+cargo run -p ch10-data-driven-control --bin esc_rhp_zero # Fig 10.21
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
@@ -89,6 +96,14 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
 - **Fig. 9.3** says the first 10 Hankel singular values hold 92.9% of the energy;
   for the system in `DATA/testSys_ABCD.mat` it is 92.2% (confirmed independently
   with SciPy), so the book's figure presumably came from a different `drss` draw.
+- **ESC through a right-half-plane zero (Sec. 10.3, Fig. 10.21)**: with the
+  compensator `50 (s − 4)/(s − 0.01)` as printed, the loop climbs instead of
+  descending and overflows by `t ≈ 55`; it needs a minus sign to seek the minimum
+  of `J`, which the Simulink diagram must carry in an unlabeled block. The formula
+  also writes the change in the objective as `0.05 δ(t − 10)`, while the Simulink
+  block is a step ("Step in J"); `esc_rhp_zero` uses the step.
+- **Code 10.1** is cut off in the PDF after the `lsim` line; the cost is the LQR
+  cost stated in the text, `J = ∫ Q (1 − y)² + R u² dt` (rectangle rule).
 
 ## Comparing against the Python reference
 
