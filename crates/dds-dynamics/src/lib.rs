@@ -2,9 +2,11 @@
 //!
 //! * [`integrate`]: fixed-step RK4 (simple, predictable, good for data generation).
 //! * [`linearize()`]: numerical Jacobians about an operating point.
-//! * [`systems`]: Lorenz, damped pendulum, cart-pole.
+//! * [`systems`]: Lorenz, damped pendulum, cart-pole; the logistic map
+//!   ([`systems::logistic`], Sec. 7.1) and the slow-manifold system of the Koopman
+//!   example ([`systems::SlowManifold`], Sec. 7.4).
 //!
-//! Planned: adaptive Dormand–Prince (RK45), discrete maps (logistic).
+//! Planned: adaptive Dormand–Prince (RK45).
 
 pub mod integrate;
 pub mod linearize;
