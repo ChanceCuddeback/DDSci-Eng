@@ -14,13 +14,17 @@
 //!     .unwrap();
 //! ```
 //!
+//! An [`Animation`] strings figures together into a looping GIF.
+//!
 //! For anything these helpers do not cover, drop down to `plotters` (re-exported).
 
+mod animation;
 pub mod colormap;
 mod figure;
 mod image_plot;
 mod line_plot;
 
+pub use animation::Animation;
 pub use colormap::Colormap;
 pub use figure::{Figure, Panel};
 pub use image_plot::ImagePlot;

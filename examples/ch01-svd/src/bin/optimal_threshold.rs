@@ -7,7 +7,7 @@
 
 use dds::Mat;
 use dds::core::grid::arange;
-use dds::core::linalg::relative_error;
+use dds::core::linalg::{max_abs, relative_error};
 use dds::decomp::{Svd, optimal_rank, optimal_threshold};
 use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
 use dds_examples::output_path;
@@ -52,9 +52,7 @@ fn main() -> anyhow::Result<()> {
     );
 
     // Shared color scale from the true matrix (the noisy one saturates, which is fine).
-    let c = (0..n)
-        .flat_map(|i| (0..n).map(move |j| (i, j)))
-        .fold(0.0f64, |m, (i, j)| m.max(x[(i, j)].abs()));
+    let c = max_abs(x.as_ref());
 
     let k: Vec<f64> = (1..=svd.len()).map(|i| i as f64).collect();
     let path = output_path("ch01", "optimal_threshold.png");

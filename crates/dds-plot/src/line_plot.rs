@@ -22,6 +22,11 @@ pub enum SeriesStyle {
         /// Marker radius in pixels.
         size: u32,
     },
+    /// Filled bars from zero to each `y`, centred on `x` (bar charts, histograms).
+    Bars {
+        /// Bar width as a percentage of the smallest spacing between `x` values.
+        percent: u32,
+    },
 }
 
 /// One `(x, y)` data series.
@@ -75,6 +80,19 @@ impl Series {
         }
     }
 
+    /// Bars from zero to each `y`, centred on `x`, 80% as wide as the `x` spacing
+    /// (like `plt.bar`; for a histogram pass the bin centres and counts).
+    ///
+    /// # Panics
+    ///
+    /// If `x` and `y` have different lengths.
+    pub fn bars(x: &[f64], y: &[f64]) -> Self {
+        Self {
+            style: SeriesStyle::Bars { percent: 80 },
+            ..Self::line(x, y)
+        }
+    }
+
     /// Legend entry.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
@@ -87,13 +105,15 @@ impl Series {
         self
     }
 
-    /// Line width in pixels, or marker radius for a point series. The style
+    /// Line width in pixels, marker radius for a point series, or bar width in
+    /// percent of the spacing for a bar series. The style
     /// (solid, dashed, points) is kept.
     pub fn width(mut self, width: u32) -> Self {
         self.style = match self.style {
             SeriesStyle::Line { .. } => SeriesStyle::Line { width },
             SeriesStyle::Dashed { .. } => SeriesStyle::Dashed { width },
             SeriesStyle::Points { .. } => SeriesStyle::Points { size: width },
+            SeriesStyle::Bars { .. } => SeriesStyle::Bars { percent: width },
         };
         self
     }
@@ -102,10 +122,28 @@ impl Series {
     pub fn dashed(mut self) -> Self {
         let width = match self.style {
             SeriesStyle::Line { width } | SeriesStyle::Dashed { width } => width,
-            SeriesStyle::Points { .. } => 2,
+            SeriesStyle::Points { .. } | SeriesStyle::Bars { .. } => 2,
         };
         self.style = SeriesStyle::Dashed { width };
         self
+    }
+}
+
+impl Series {
+    /// Half the bar width in data units (zero unless drawn as bars).
+    fn bar_half_width(&self) -> f64 {
+        let SeriesStyle::Bars { percent } = self.style else {
+            return 0.0;
+        };
+        let mut xs: Vec<f64> = self.x.iter().copied().filter(|v| v.is_finite()).collect();
+        xs.sort_by(f64::total_cmp);
+        let spacing = xs
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .filter(|d| *d > 0.0)
+            .fold(f64::INFINITY, f64::min);
+        let spacing = if spacing.is_finite() { spacing } else { 1.0 };
+        0.5 * spacing * f64::from(percent) / 100.0
     }
 }
 
@@ -194,12 +232,17 @@ impl LinePlot {
         let mut xb = (f64::INFINITY, f64::NEG_INFINITY);
         let mut yb = (f64::INFINITY, f64::NEG_INFINITY);
         for s in &self.series {
+            let half = s.bar_half_width();
             for (&x, &y) in s.x.iter().zip(&s.y) {
                 if !self.keep(x, y) {
                     continue;
                 }
-                xb = (xb.0.min(x), xb.1.max(x));
+                xb = (xb.0.min(x - half), xb.1.max(x + half));
                 yb = (yb.0.min(y), yb.1.max(y));
+                if half > 0.0 && !self.log_y {
+                    // Bars start at zero.
+                    yb = (yb.0.min(0.0), yb.1.max(0.0));
+                }
             }
         }
         #[expect(
@@ -303,6 +346,14 @@ impl LinePlot {
                 SeriesStyle::Points { size } => chart
                     .draw_series(pts.map(|p| Circle::new(p, size, color.filled())))
                     .map_err(draw_err)?,
+                SeriesStyle::Bars { .. } => {
+                    let half = s.bar_half_width();
+                    chart
+                        .draw_series(pts.map(|(x, y)| {
+                            Rectangle::new([(x - half, 0.0), (x + half, y)], color.filled())
+                        }))
+                        .map_err(draw_err)?
+                }
             };
             if let Some(l) = &s.label {
                 any_label = true;
@@ -316,6 +367,10 @@ impl LinePlot {
                             }
                             SeriesStyle::Points { .. } => {
                                 Circle::new((x + 10, y), 4, color.filled()).into_dyn()
+                            }
+                            SeriesStyle::Bars { .. } => {
+                                Rectangle::new([(x + 4, y - 5), (x + 16, y + 5)], color.filled())
+                                    .into_dyn()
                             }
                         }
                     });

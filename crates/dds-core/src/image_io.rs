@@ -34,7 +34,8 @@ pub fn load_grayscale_with(path: impl AsRef<Path>, method: GrayMethod) -> Result
             let (w, h) = rgb.dimensions();
             Mat::from_fn(h as usize, w as usize, |i, j| {
                 let p = rgb.get_pixel(j as u32, i as u32).0;
-                p.iter().copied().map(f64::from).sum::<f64>() / (3.0 * 255.0)
+                // Mean first, then scale: bit-identical to `np.mean(A, -1) / 255`.
+                p.iter().copied().map(f64::from).sum::<f64>() / 3.0 / 255.0
             })
         }
     })

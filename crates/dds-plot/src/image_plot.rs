@@ -1,4 +1,5 @@
-use dds_core::{Mat, MatRef};
+use dds_core::Mat;
+use dds_core::linalg::{max_abs, min_max};
 use plotters::coord::Shift;
 use plotters::element::BitMapElement;
 use plotters::prelude::*;
@@ -19,6 +20,8 @@ pub struct ImagePlot {
     pub colormap: Colormap,
     /// Value range mapped to the ends of the colormap; `None` uses the data min/max.
     pub range: Option<(f64, f64)>,
+    /// Fill the whole panel instead of preserving the aspect ratio.
+    pub stretch: bool,
 }
 
 impl ImagePlot {
@@ -29,6 +32,7 @@ impl ImagePlot {
             title: None,
             colormap: Colormap::Gray,
             range: None,
+            stretch: false,
         }
     }
 
@@ -51,10 +55,16 @@ impl ImagePlot {
         self
     }
 
+    /// Fill the panel, ignoring the aspect ratio: for fields such as spectrograms or
+    /// space-time plots whose two axes have different units.
+    pub fn stretch(mut self) -> Self {
+        self.stretch = true;
+        self
+    }
+
     /// Symmetric range `(-m, m)` with `m = max|x|`: use with [`Colormap::RdBu`].
     pub fn symmetric(mut self) -> Self {
-        let (lo, hi) = bounds(self.data.as_ref());
-        let m = lo.abs().max(hi.abs());
+        let m = max_abs(self.data.as_ref());
         self.range = Some((-m, m));
         self
     }
@@ -69,20 +79,30 @@ impl ImagePlot {
         if rows == 0 || cols == 0 || aw < 4 || ah < 4 {
             return Ok(());
         }
-        // Fit inside the area with a small margin, preserving aspect ratio.
-        let scale = (f64::from(aw - 8) / cols as f64).min(f64::from(ah - 8) / rows as f64);
-        let w = ((cols as f64 * scale).floor() as u32).max(1);
-        let h = ((rows as f64 * scale).floor() as u32).max(1);
+        // Fit inside the area with a small margin, preserving aspect ratio unless stretched.
+        let (mut sx, mut sy) = (
+            f64::from(aw - 8) / cols as f64,
+            f64::from(ah - 8) / rows as f64,
+        );
+        if !self.stretch {
+            sx = sx.min(sy);
+            sy = sx;
+        }
+        let w = ((cols as f64 * sx).floor() as u32).max(1);
+        let h = ((rows as f64 * sy).floor() as u32).max(1);
 
-        let (lo, hi) = self.range.unwrap_or_else(|| bounds(self.data.as_ref()));
+        let (lo, hi) = self
+            .range
+            .or_else(|| min_max(self.data.as_ref()))
+            .unwrap_or((0.0, 1.0));
         let span = if hi > lo { hi - lo } else { 1.0 };
 
         // Nearest-neighbour resample into an RGB buffer.
         let mut buf = Vec::with_capacity((w * h * 3) as usize);
         for py in 0..h {
-            let i = ((f64::from(py) + 0.5) / scale) as usize;
+            let i = ((f64::from(py) + 0.5) / sy) as usize;
             for px in 0..w {
-                let j = ((f64::from(px) + 0.5) / scale) as usize;
+                let j = ((f64::from(px) + 0.5) / sx) as usize;
                 let v = self.data[(i.min(rows - 1), j.min(cols - 1))];
                 let c = self.colormap.color((v - lo) / span);
                 buf.extend_from_slice(&[c.0, c.1, c.2]);
@@ -98,16 +118,4 @@ impl ImagePlot {
         area.draw(&elem).map_err(draw_err)?;
         Ok(())
     }
-}
-
-/// Min and max over the finite entries of `m`.
-fn bounds(m: MatRef<'_>) -> (f64, f64) {
-    let b = m
-        .col_iter()
-        .flat_map(|col| col.iter().copied())
-        .filter(|x| x.is_finite())
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| {
-            (lo.min(x), hi.max(x))
-        });
-    if b.0.is_finite() { b } else { (0.0, 1.0) }
 }
