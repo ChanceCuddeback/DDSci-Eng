@@ -424,19 +424,23 @@ fn log_ticks(lo: f64, hi: f64) -> (Vec<f64>, Vec<f64>) {
     (with(&all, 1.0), with(&tenths, 0.1))
 }
 
-/// Compact tick label: integers without a decimal point, otherwise up to 3 decimals
-/// (or scientific notation for very small/large magnitudes).
 /// `0` for values that are only round-off relative to the axis `span`.
-fn snap_zero(v: f64, span: f64) -> f64 {
+pub(crate) fn snap_zero(v: f64, span: f64) -> f64 {
     if v.abs() <= 1e-9 * span { 0.0 } else { v }
 }
 
-fn tick(v: f64) -> String {
+/// Compact tick label: integers without a decimal point, otherwise up to 3 decimals
+/// (or scientific notation, up to 4 significant digits, for very small/large
+/// magnitudes).
+pub(crate) fn tick(v: f64) -> String {
     let a = v.abs();
     if v == 0.0 {
         "0".into()
     } else if !(1e-3..1e6).contains(&a) {
-        format!("{v:.0e}")
+        let s = format!("{v:.3e}");
+        let (mantissa, exponent) = s.split_once('e').unwrap_or((&s, "0"));
+        let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
+        format!("{mantissa}e{exponent}")
     } else if v.fract() == 0.0 {
         format!("{v:.0}")
     } else {
@@ -480,6 +484,9 @@ mod tests {
         assert_eq!(tick(0.1 + 0.2), "0.3");
         assert_eq!(tick(-2.5), "-2.5");
         assert_eq!(tick(1e-5), "1e-5");
+        assert_eq!(tick(1.2e14), "1.2e14");
+        assert_eq!(tick(2.5e8), "2.5e8");
+        assert_eq!(tick(-4e8), "-4e8");
         assert_eq!(tick(snap_zero(-0.4 + 2.0 * 0.2, 1.8)), "0");
         assert_eq!(tick(snap_zero(1e-5, 1e-4)), "1e-5");
     }

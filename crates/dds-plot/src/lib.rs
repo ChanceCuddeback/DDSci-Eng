@@ -1,6 +1,7 @@
 //! Figure helpers built on [`plotters`], aimed at reproducing book-style figures quickly.
 //!
-//! A [`Figure`] is a grid of panels; each panel is a [`LinePlot`] or an [`ImagePlot`].
+//! A [`Figure`] is a grid of panels; each panel is a [`LinePlot`], an [`ImagePlot`] or a
+//! [`BoxPlot`].
 //! Output format follows the file extension: `.svg` writes vector output, anything
 //! else (normally `.png`) writes a bitmap.
 //!
@@ -19,12 +20,14 @@
 //! For anything these helpers do not cover, drop down to `plotters` (re-exported).
 
 mod animation;
+mod box_plot;
 pub mod colormap;
 mod figure;
 mod image_plot;
 mod line_plot;
 
 pub use animation::Animation;
+pub use box_plot::{BoxPlot, BoxStats};
 pub use colormap::Colormap;
 pub use figure::{Figure, Panel};
 pub use image_plot::ImagePlot;

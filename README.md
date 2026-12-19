@@ -9,7 +9,8 @@ reusable Rust library plus one example package per chapter.
 crates/
   dds/            umbrella crate: re-exports everything behind Cargo features
   dds-core/       Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
-                  expm/solve/inv/pinv/rank, cubic splines, entry-wise helpers (max_abs,
+                  expm/solve/inv/pinv/rank, MATLAB backslash (basic solution from
+                  column-pivoted QR), cubic splines, entry-wise helpers (max_abs,
                   min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
   dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
   dds-spectral/   Ch 2: Fourier series, 1-D/2-D FFT, PSD filtering, spectral derivatives,
@@ -18,8 +19,8 @@ crates/
   dds-sparse/     Ch 3: basis pursuit (interior point) and denoising (LASSO homotopy) with
                   certified exact solutions, CoSaMP/OMP, LASSO + k-fold CV + debiasing,
                   L1 (robust) regression, sparse representation classification, robust PCA,
-                  QR-pivoted sparse sensor placement
-                  spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets
+                  QR-pivoted sparse sensor placement; Ch 4: elastic net (scikit-learn's
+                  objective, optional MATLAB-style standardization), square-root LASSO
   dds-regression/ Ch 4: Nelder–Mead (SciPy `fmin`), Brent, steepest/alternating descent,
                   L-BFGS; polynomial libraries, E∞/E₁/E₂ line fits; ridge, Huber;
                   k-fold splits; KL divergence, AIC/BIC, AR(p) fits
@@ -32,7 +33,8 @@ crates/
                   IIR / discretized transfer functions (Ch 10)
   dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs, ERA, OKID (DMD/SINDy to come)
   dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
-  dds-plot/       Figure grids of line plots (linear/log axes, bars) and matrix images
+  dds-plot/       Figure grids of line plots (linear/log axes, bars), box plots
+                  (matplotlib's quartiles, whiskers and fliers) and matrix images
                   (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
@@ -45,7 +47,9 @@ examples/
   ch03-sparsity/  jelly_compress, underdetermined, audio_cs, measurement_matrices,
                   robust_regression, lasso_cv, sparse_classification, rpca_faces,
                   sensor_placement
-  ch04-regression/ line_fits, gradient_descent, kl_divergence, aic_bic
+  ch04-regression/ line_fits, gradient_descent (4.1–4.2); over_under_determined (4.3);
+                  compare_regression (4.4); cross_validate (4.5); kfold_validation (4.6);
+                  kl_divergence, aic_bic (4.7)
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
                   lqg_cart_pendulum, sensor_selection (8.7); cruise_control (8.1);
                   bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
@@ -86,6 +90,8 @@ cargo run -p ch03-sparsity --bin audio_cs           # -> output/ch03/*.png
 cargo run --release -p ch03-sparsity --bin rpca_faces   # ~1 min: 530 SVDs of 32256 × 64
 cargo run -p ch04-regression --bin line_fits         # -> output/ch04/*.png
 cargo run -p ch04-regression --bin aic_bic -- --trials 1000
+cargo run --release -p ch04-regression --bin compare_regression   # ~80 s: 600 fits of a degree-19 library
+cargo run --release -p ch04-regression --bin kfold_validation -- --sklearn   # the notebook's LASSO
 cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
 cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
 cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
@@ -139,6 +145,22 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   descends the transposed surface using a gradient with its components swapped (see
   `gradient_descent.rs`). `CH04_SEC07_2_RegressAIC_BIC` does not run: it never imports
   `sm` and uses `statsmodels.tsa.arima_model`, removed in statsmodels 0.13.
+  In Secs 4.3–4.6:
+  - `CH04_SEC03_1` gives its non-smooth L1 objectives to SLSQP and BFGS, so its zeros
+    are only small. For the matrix case it uses `np.linalg.norm(·, ord=2)` (spectral
+    norm) and `ord=1` (largest column sum) where the text means the Frobenius and
+    entry-wise norms.
+  - `CH04_SEC04_1` and `CH04_SEC06_1` predict with `phi @ coef_`, dropping the fitted
+    intercept of the penalized models.
+  - Both `np.linalg.lstsq` cells stand in for MATLAB's backslash, but `lstsq` returns
+    the minimum-norm (SVD) solution like `pinv`. Backslash returns the basic solution
+    from column-pivoted QR (`dds_core::linalg::backslash`).
+  - The model-order sweeps in `CH04_SEC04_1` and `CH04_SEC05_1` allocate `jj + 1`
+    columns but fill only `jj`, so the first model is all zeros.
+  - `CH04_SEC06_1` uses `Lasso(alpha=1)` on unstandardized columns. MATLAB's `lasso`
+    standardizes by default, and only the standardized fit finds the book's quadratic
+    model. Its "Thresholded" panel plots the unthresholded loadings (`Atot`, not
+    `Atot2`).
 - **ESC through a right-half-plane zero (Sec. 10.3, Fig. 10.21)**: with the
   compensator `50 (s − 4)/(s − 0.01)` as printed, the loop climbs instead of
   descending and overflows by `t ≈ 55`; it needs a minus sign to seek the minimum
@@ -174,11 +196,14 @@ exact; the Rust solvers return certified solutions, and everything agrees to rou
 (1e-13 or better): basis pursuit, basis pursuit denoising, LAD regression, CoSaMP (a NumPy
 port selects the same support), LASSO cross-validation against scikit-learn, robust
 PCA (same iteration count), the skimage face downsampling, and the QR sensor pivots.
-`py/ch04_regression_reference.py` checks Ch 4 against SciPy, scikit-learn and
+`py/ch04_regression_reference.py` checks Ch 4 against SciPy, scikit-learn, cvxpy and
 statsmodels. Nelder–Mead reproduces `fmin` step for step (same iterates, iteration and
 evaluation counts); ridge, k-fold splits, histogram KL divergences and AR(p) fits agree
 to ~1e-15; Huber agrees with `HuberRegressor` to 1e-6 (different optimizers, same
-convex objective).
+convex objective). The elastic net matches scikit-learn's `ElasticNet` to rounding. The
+square-root LASSO agrees with cvxpy to 1e-5 and reaches a slightly lower objective.
+On the degree-19 library of Sec. 4.4, `pinv` agrees with NumPy's to 1e-6; that
+library's condition number limits the agreement.
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use

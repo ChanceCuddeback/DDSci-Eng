@@ -4,11 +4,13 @@
 
 use ch04_regression::{line_data_x, line_data_y};
 use dds::Mat;
+use dds::core::linalg::{pinv, solve_lstsq};
 use dds::core::stats::{histogram, trapezoid};
 use dds::regression::{
     FitNorm, HuberOptions, LbfgsOptions, NelderMeadOptions, ar_fit, gradient_descent, huber, kfold,
     kl_divergence, line_fit, nelder_mead, ridge, vandermonde,
 };
+use dds::sparse::{LassoOptions, elastic_net, sqrt_lasso};
 use dds_examples::reference_array;
 
 /// A 1-D or 2-D reference array as a `Mat` (1-D arrays become a column).
@@ -227,4 +229,94 @@ fn ar_fits_and_information_criteria_match_statsmodels() {
         let row: Vec<f64> = (0..8).map(|j| want[(p - 1, j)]).collect();
         assert_close(&format!("AR({p})"), &got, &row, 1e-10);
     }
+}
+
+#[test]
+#[ignore = "needs output/reference from `pixi run export-ref`"]
+fn sqrt_lasso_matches_cvxpy() {
+    let a = reference("ch04_sqrt_A");
+    let b = reference("ch04_sqrt_b");
+    let want = reference("ch04_sqrt_x");
+    for (k, lambda) in [0.1, 0.5].into_iter().enumerate() {
+        let sol = sqrt_lasso(a.as_ref(), b.as_ref(), lambda, 1e-14).unwrap();
+        assert!(sol.converged);
+        let got: Vec<f64> = sol.x.col(0).iter().copied().collect();
+        let w: Vec<f64> = want.col(k).iter().copied().collect();
+        // The interior-point solution is accurate to ~1e-6; compare objectives too.
+        assert_close(&format!("sqrt lasso λ = {lambda}"), &got, &w, 1e-5);
+        let objective = sol.residual_norm + lambda * got.iter().map(|v| v.abs()).sum::<f64>();
+        let cvx = reference_vec("ch04_sqrt_obj")[k];
+        println!("  objective: ours {objective:.15} cvxpy {cvx:.15}");
+        assert!(objective <= cvx * (1.0 + 1e-12), "{objective} > {cvx}");
+    }
+}
+
+#[test]
+#[ignore = "needs output/reference from `pixi run export-ref`"]
+fn elastic_net_matches_sklearn() {
+    let a = reference("ch04_enet_A");
+    let b = reference_vec("ch04_enet_b");
+    let want = reference("ch04_enet");
+    let opts = LassoOptions {
+        tol: 1e-12,
+        max_iter: 1_000_000,
+        ..LassoOptions::default()
+    };
+    for (k, (alpha, ratio)) in [(0.1, 0.5), (0.05, 0.1), (0.2, 0.9)]
+        .into_iter()
+        .enumerate()
+    {
+        let fit = elastic_net(a.as_ref(), &b, alpha, ratio, &opts).unwrap();
+        let mut got = fit.coef.clone();
+        got.push(fit.intercept);
+        let row: Vec<f64> = (0..want.ncols()).map(|j| want[(k, j)]).collect();
+        assert_close(
+            &format!("elastic net α={alpha} ρ={ratio}"),
+            &got,
+            &row,
+            1e-9,
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs output/reference from `pixi run export-ref`"]
+fn degree_19_fits_match_numpy_and_sklearn() {
+    let x = dds::core::grid::linspace(0.0, 4.0, 100);
+    let phi = vandermonde(&x, 20);
+    let f = reference_vec("ch04_cmp_f");
+    let fm = Mat::from_fn(100, 1, |i, _| f[i]);
+    let fitted = |coef: &Mat| -> Vec<f64> { (&phi * coef).col(0).iter().copied().collect() };
+    let pinv_fit = fitted(&(pinv(phi.as_ref()).unwrap() * &fm));
+    // cond(Φ) ≈ 1e16: two SVD implementations agree on the fit to ~1e-6.
+    assert_close(
+        "pinv fit",
+        &pinv_fit,
+        &reference_vec("ch04_cmp_pinv_fit"),
+        1e-5,
+    );
+    // NumPy's lstsq is SVD-based with the same cut-off as pinv, so it matches pinv;
+    // QR (MATLAB's backslash) keeps every direction and fits the noise a little more.
+    assert_close(
+        "lstsq vs pinv fit",
+        &pinv_fit,
+        &reference_vec("ch04_cmp_lstsq_fit"),
+        1e-5,
+    );
+    let qr_fit = fitted(&solve_lstsq(phi.as_ref(), fm.as_ref()));
+    let rss = |fit: &[f64]| -> f64 { fit.iter().zip(&f).map(|(a, b)| (a - b).powi(2)).sum() };
+    println!("RSS: QR {:.6e}, pinv {:.6e}", rss(&qr_fit), rss(&pinv_fit));
+    assert!(rss(&qr_fit) <= rss(&pinv_fit) * (1.0 + 1e-9));
+    let opts = LassoOptions {
+        tol: 1e-12,
+        max_iter: 1_000_000,
+        ..LassoOptions::default()
+    };
+    let en = elastic_net(phi.as_ref(), &f, 1.0, 0.1, &opts).unwrap();
+    assert_close(
+        "elastic net fit",
+        &en.predict(phi.as_ref()),
+        &reference_vec("ch04_cmp_enet_fit"),
+        1e-6,
+    );
 }

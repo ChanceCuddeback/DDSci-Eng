@@ -155,6 +155,48 @@ pub fn solve_lstsq(a: MatRef<'_>, b: MatRef<'_>) -> Mat {
     a.qr().solve_lstsq(b)
 }
 
+/// MATLAB's `A \ B` for a rectangular or rank-deficient `A`: the *basic* least-squares
+/// solution from QR with column pivoting.
+///
+/// The numerical rank `r` is the number of diagonal entries of `R` above
+/// `max(m, n) · ε · |R₁₁|`; the solution has at most `r` nonzero rows (the pivot
+/// columns) and zeros elsewhere. It minimizes `‖A X − B‖` like [`pinv`], but where
+/// `pinv` returns the minimum-norm solution spread over every column, this one uses
+/// as few columns as the rank allows, which is why the book's backslash fits look
+/// sparse next to `pinv` (Sections 4.4 and 4.6). For a full-rank tall `A` it agrees
+/// with [`solve_lstsq`].
+///
+/// # Panics
+///
+/// If `A` and `B` have different numbers of rows.
+pub fn backslash(a: MatRef<'_>, b: MatRef<'_>) -> Mat {
+    assert_eq!(a.nrows(), b.nrows(), "A and B need the same number of rows");
+    let (m, n) = (a.nrows(), a.ncols());
+    let k = m.min(n);
+    let qr = a.col_piv_qr();
+    let r = qr.thin_R();
+    let q = qr.compute_thin_Q();
+    let r00 = if k > 0 { r[(0, 0)].abs() } else { 0.0 };
+    let tol = m.max(n) as f64 * f64::EPSILON * r00;
+    let rank = (0..k).take_while(|&i| r[(i, i)].abs() > tol).count();
+    // A P = Q R, so column i of R belongs to column perm[i] of A.
+    let (perm, _) = qr.P().arrays();
+    let c = q.transpose() * b;
+    let mut x = Mat::zeros(n, b.ncols());
+    for col in 0..b.ncols() {
+        // Back substitution on the leading rank × rank block of R.
+        let mut z = vec![0.0; rank];
+        for i in (0..rank).rev() {
+            let s: f64 = (i + 1..rank).map(|j| r[(i, j)] * z[j]).sum();
+            z[i] = (c[(i, col)] - s) / r[(i, i)];
+        }
+        for (i, zi) in z.into_iter().enumerate() {
+            x[(perm[i], col)] = zi;
+        }
+    }
+    x
+}
+
 /// `log |det A|`, computed from the LU factors so it cannot overflow.
 pub fn log_abs_det(a: MatRef<'_>) -> f64 {
     let lu = a.partial_piv_lu();
@@ -224,6 +266,34 @@ pub fn expm(a: MatRef<'_>) -> Mat {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn backslash_full_rank_matches_lstsq() {
+        let a = Mat::from_fn(8, 3, |i, j| {
+            ((i * 3 + j * 5) % 7) as f64 + 0.1 * (i * j) as f64
+        });
+        let b = Mat::from_fn(8, 2, |i, j| (i as f64 - 3.0) * (j as f64 + 1.0));
+        let x = backslash(a.as_ref(), b.as_ref());
+        let y = solve_lstsq(a.as_ref(), b.as_ref());
+        assert!(relative_error(y.as_ref(), x.as_ref()) < 1e-12);
+    }
+
+    #[test]
+    fn backslash_rank_deficient_gives_basic_solution() {
+        // Column 2 = column 0 + column 1: rank 2, so one coefficient is exactly zero,
+        // and the residual is as small as the minimum-norm solution's.
+        let a = Mat::from_fn(6, 3, |i, j| {
+            let c0 = i as f64;
+            let c1 = ((i * i) % 5) as f64;
+            [c0, c1, c0 + c1][j]
+        });
+        let b = Mat::from_fn(6, 1, |i, _| (i as f64 * 0.7).sin());
+        let x = backslash(a.as_ref(), b.as_ref());
+        assert_eq!(x.col(0).iter().filter(|v| **v == 0.0).count(), 1);
+        let xp = pinv(a.as_ref()).unwrap() * &b;
+        let res = |x: &Mat| frobenius_norm((&a * x - &b).as_ref());
+        assert!((res(&x) - res(&xp)).abs() < 1e-12);
+    }
+
     #[test]
     fn pinv_wide_gives_minimum_norm_solution() {
         let a = Mat::from_fn(3, 5, |i, j| {
