@@ -1,0 +1,18 @@
+[package]
+name = "dds-rl"
+description = "Reinforcement learning: environments, cart-pole balancing task, replay buffers (Brunton & Kutz, Ch. 11)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dds-dynamics.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+dds-control.workspace = true
+dds-core.workspace = true
+
+[lints]
+workspace = true
