@@ -19,6 +19,10 @@ crates/
                   certified exact solutions, CoSaMP/OMP, LASSO + k-fold CV + debiasing,
                   L1 (robust) regression, sparse representation classification, robust PCA,
                   QR-pivoted sparse sensor placement
+                  spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets
+  dds-regression/ Ch 4: Nelder–Mead (SciPy `fmin`), Brent, steepest/alternating descent,
+                  L-BFGS; polynomial libraries, E∞/E₁/E₂ line fits; ridge, Huber;
+                  k-fold splits; KL divergence, AIC/BIC, AR(p) fits
   dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum
   dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
                   Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
@@ -41,6 +45,7 @@ examples/
   ch03-sparsity/  jelly_compress, underdetermined, audio_cs, measurement_matrices,
                   robust_regression, lasso_cv, sparse_classification, rpca_faces,
                   sensor_placement
+  ch04-regression/ line_fits, gradient_descent, kl_divergence, aic_bic
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
                   lqg_cart_pendulum, sensor_selection (8.7); cruise_control (8.1);
                   bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
@@ -79,6 +84,8 @@ cargo run -p ch02-fourier --bin fft_burgers         # -> output/ch02/*.png (one 
 cargo run -p ch02-fourier --bin wavelet_compress
 cargo run -p ch03-sparsity --bin audio_cs           # -> output/ch03/*.png
 cargo run --release -p ch03-sparsity --bin rpca_faces   # ~1 min: 530 SVDs of 32256 × 64
+cargo run -p ch04-regression --bin line_fits         # -> output/ch04/*.png
+cargo run -p ch04-regression --bin aic_bic -- --trials 1000
 cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
 cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
 cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
@@ -127,6 +134,11 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   least-squares coefficients by the downsampled library's column norms, although they
   multiply the full-resolution training faces; `sparse_classification` leaves that out.
   The audio notebook imports a `cosamp_fn` module that is not in the repository.
+- **Ch 4 notebooks**: the gradient-descent notebook (`CH04_SEC02_1`) builds
+  `RectBivariateSpline(x, y, F)` from a `meshgrid` array indexed `[y, x]`, so it
+  descends the transposed surface using a gradient with its components swapped (see
+  `gradient_descent.rs`). `CH04_SEC07_2_RegressAIC_BIC` does not run: it never imports
+  `sm` and uses `statsmodels.tsa.arima_model`, removed in statsmodels 0.13.
 - **ESC through a right-half-plane zero (Sec. 10.3, Fig. 10.21)**: with the
   compensator `50 (s − 4)/(s − 0.01)` as printed, the loop climbs instead of
   descending and overflows by `t ≈ 55`; it needs a minus sign to seek the minimum
@@ -162,6 +174,11 @@ exact; the Rust solvers return certified solutions, and everything agrees to rou
 (1e-13 or better): basis pursuit, basis pursuit denoising, LAD regression, CoSaMP (a NumPy
 port selects the same support), LASSO cross-validation against scikit-learn, robust
 PCA (same iteration count), the skimage face downsampling, and the QR sensor pivots.
+`py/ch04_regression_reference.py` checks Ch 4 against SciPy, scikit-learn and
+statsmodels. Nelder–Mead reproduces `fmin` step for step (same iterates, iteration and
+evaluation counts); ridge, k-fold splits, histogram KL divergences and AR(p) fits agree
+to ~1e-15; Huber agrees with `HuberRegressor` to 1e-6 (different optimizers, same
+convex objective).
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use
