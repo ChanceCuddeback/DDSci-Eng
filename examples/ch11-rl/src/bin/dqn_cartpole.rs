@@ -13,11 +13,12 @@
 
 use burn::module::Module;
 use burn::nn::loss::{HuberLoss, HuberLossConfig, Reduction};
-use burn::nn::{Linear, LinearConfig};
 use burn::optim::{AdamConfig, GradientsParams};
-use burn::tensor::activation::relu;
-use burn::tensor::{Device, Int, Tensor, TensorData};
-use dds::plot::{Figure, LinePlot, Series};
+use burn::tensor::Device;
+use ch11_rl::{
+    Mlp, argmax_rows, batch_tensor, cartpole_figure, column, index_column, report_evaluation,
+    rollout_angles, solved, to_vec,
+};
 use dds_rl::{CartPole, DiscreteActions, Environment, LinearSchedule, ReplayBuffer, Transition};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
@@ -60,61 +61,8 @@ const HYPER: Hyper = Hyper {
     solved: 475.0,
 };
 
-/// `Q(s, ·)`: observation → one value per action.
-#[derive(Module, Debug)]
-struct QNet {
-    l1: Linear,
-    l2: Linear,
-    out: Linear,
-}
-
-impl QNet {
-    fn new(obs_dim: usize, actions: usize, hidden: usize, device: &Device) -> Self {
-        Self {
-            l1: LinearConfig::new(obs_dim, hidden).init(device),
-            l2: LinearConfig::new(hidden, hidden).init(device),
-            out: LinearConfig::new(hidden, actions).init(device),
-        }
-    }
-
-    /// `[batch, obs_dim] → [batch, actions]`.
-    fn forward(&self, x: Tensor<2>) -> Tensor<2> {
-        let x = relu(self.l1.forward(x));
-        let x = relu(self.l2.forward(x));
-        self.out.forward(x)
-    }
-}
-
-/// Stack observations into a `[rows, dim]` f32 tensor.
-fn batch_tensor<'a>(rows: impl ExactSizeIterator<Item = &'a [f64]>, device: &Device) -> Tensor<2> {
-    let n = rows.len();
-    let mut dim = 0;
-    let mut flat = Vec::new();
-    for r in rows {
-        dim = r.len();
-        flat.extend(r.iter().map(|&v| v as f32));
-    }
-    Tensor::from_data(TensorData::new(flat, [n, dim]), device)
-}
-
-fn greedy_action(net: &QNet, obs: &[f64], device: &Device) -> usize {
-    let q = net.forward(batch_tensor(std::iter::once(obs), device));
-    let a = q.argmax(1).into_data();
-    a.iter::<i64>().next().expect("one action") as usize
-}
-
-/// Run one greedy episode; returns its length and the pole angle `θ − π` per step.
-fn greedy_rollout(net: &QNet, env: &mut CartPole, rng: &mut StdRng, device: &Device) -> Vec<f64> {
-    let mut obs = env.reset(rng);
-    let mut angles = vec![obs[2]];
-    loop {
-        let s = env.step(greedy_action(net, &obs, device));
-        angles.push(s.observation[2]);
-        if s.done() {
-            return angles;
-        }
-        obs = s.observation;
-    }
+fn greedy_action(net: &Mlp, obs: &[f64], device: &Device) -> usize {
+    argmax_rows(net.forward(batch_tensor(std::iter::once(obs), device)))[0]
 }
 
 fn main() -> anyhow::Result<()> {
@@ -127,7 +75,8 @@ fn main() -> anyhow::Result<()> {
     let mut env = CartPole::default();
     let (obs_dim, n_actions) = (env.observation_dim(), env.num_actions());
 
-    let mut online = QNet::new(obs_dim, n_actions, h.hidden, &train_device);
+    // Q(s, ·): observation → one value per action.
+    let mut online = Mlp::new(obs_dim, h.hidden, n_actions, &train_device);
     let mut target = online.valid();
     let mut optim = AdamConfig::new().init();
     let huber: HuberLoss = HuberLossConfig::new(1.0).init();
@@ -173,7 +122,7 @@ fn main() -> anyhow::Result<()> {
             step.observation
         };
 
-        if n_solved(&returns, h.window, h.solved) {
+        if solved(&returns, h.window, h.solved) {
             println!("Solved at step {t} after {} episodes.", returns.len());
             break;
         }
@@ -183,12 +132,7 @@ fn main() -> anyhow::Result<()> {
 
             // Bootstrapped targets, computed without gradients on the plain device.
             let next = batch_tensor(batch.iter().map(|b| b.next_observation.as_slice()), &device);
-            let q_next = target
-                .forward(next)
-                .max_dim(1)
-                .into_data()
-                .try_to_vec::<f32>()
-                .expect("float tensor");
+            let q_next = to_vec(target.forward(next).max_dim(1));
             let y: Vec<f32> = batch
                 .iter()
                 .zip(&q_next)
@@ -197,21 +141,18 @@ fn main() -> anyhow::Result<()> {
                     b.reward as f32 + bootstrap
                 })
                 .collect();
-            let y = Tensor::<2>::from_data(TensorData::new(y, [h.batch, 1]), &train_device);
 
             // Q(s, a) for the actions actually taken.
             let s = batch_tensor(
                 batch.iter().map(|b| b.observation.as_slice()),
                 &train_device,
             );
-            let a: Vec<i64> = batch
-                .iter()
-                .map(|b| i64::try_from(b.action).expect("action index fits in i64"))
-                .collect();
-            let a = Tensor::<2, Int>::from_data(TensorData::new(a, [h.batch, 1]), &train_device);
-            let q = online.forward(s).gather(1, a);
+            let actions: Vec<usize> = batch.iter().map(|b| b.action).collect();
+            let q = online
+                .forward(s)
+                .gather(1, index_column(&actions, &train_device));
 
-            let loss = huber.forward(q, y, Reduction::Mean);
+            let loss = huber.forward(q, column(y, &train_device), Reduction::Mean);
             let grads = GradientsParams::from_grads(loss.backward(), &online);
             online = optim.step(h.lr, online, grads);
         }
@@ -222,64 +163,17 @@ fn main() -> anyhow::Result<()> {
     }
     println!("Training took {:.1} s", start.elapsed().as_secs_f64());
 
-    // Evaluate the greedy policy on fresh episodes.
     let policy = online.valid();
     let mut eval_rng = StdRng::seed_from_u64(1);
-    let eval: Vec<usize> = (0..20)
-        .map(|_| greedy_rollout(&policy, &mut env, &mut eval_rng, &device).len() - 1)
-        .collect();
-    println!(
-        "Greedy policy over 20 episodes: mean length {:.1}, min {} (max {})",
-        eval.iter().sum::<usize>() as f64 / eval.len() as f64,
-        eval.iter().min().copied().unwrap_or(0),
-        env.max_steps
-    );
-
-    // Figure: learning curve and one greedy rollout.
-    let episodes: Vec<f64> = (1..=returns.len()).map(|k| k as f64).collect();
-    let smooth: Vec<f64> = (0..returns.len())
-        .map(|i| {
-            let w = &returns[i.saturating_sub(h.window - 1)..=i];
-            w.iter().sum::<f64>() / w.len() as f64
-        })
-        .collect();
-    let angles = greedy_rollout(&policy, &mut env, &mut eval_rng, &device);
-    let time: Vec<f64> = (0..angles.len()).map(|k| k as f64 * env.dt).collect();
-    let limit = env.angle_limit.to_degrees();
-    let angles_deg: Vec<f64> = angles.iter().map(|a| a.to_degrees()).collect();
-
-    let path = dds_examples::output_path("ch11", "dqn_cartpole.png");
-    Figure::new(1, 2)
-        .panel_size(600, 420)
-        .panel(
-            LinePlot::new()
-                .title("DQN learning curve")
-                .x_label("Episode")
-                .y_label("Return (steps balanced)")
-                .series(Series::line(&episodes, &returns).label("episode"))
-                .series(
-                    Series::line(&episodes, &smooth)
-                        .width(3)
-                        .label(format!("mean of last {}", h.window)),
-                ),
-        )
-        .panel(
-            LinePlot::new()
-                .title("Greedy policy rollout")
-                .x_label("Time (s)")
-                .y_label("Pole angle from upright (deg)")
-                .y_range(-limit * 1.1, limit * 1.1)
-                .series(Series::line(&time, &angles_deg))
-                .series(Series::line(&[0.0, time[time.len() - 1]], &[limit, limit]).dashed())
-                .series(Series::line(&[0.0, time[time.len() - 1]], &[-limit, -limit]).dashed()),
-        )
-        .save(&path)?;
-    println!("Wrote {}", path.display());
-    Ok(())
-}
-
-/// Whether the mean of the last `window` returns has reached `threshold`.
-fn n_solved(returns: &[f64], window: usize, threshold: f64) -> bool {
-    returns.len() >= window
-        && returns[returns.len() - window..].iter().sum::<f64>() / window as f64 >= threshold
+    let act = |obs: &[f64]| greedy_action(&policy, obs, &device);
+    report_evaluation("Greedy policy", &mut env, &mut eval_rng, 20, act);
+    let angles = rollout_angles(&mut env, &mut eval_rng, act);
+    cartpole_figure(
+        &dds_examples::output_path("ch11", "dqn_cartpole.png"),
+        "DQN",
+        &returns,
+        h.window,
+        &env,
+        &angles,
+    )
 }
