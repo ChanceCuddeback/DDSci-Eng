@@ -7,12 +7,13 @@ rust-version.workspace = true
 license.workspace = true
 
 [features]
-default = ["decomp", "spectral", "dynamics", "control", "sysid", "plot"]
+default = ["decomp", "spectral", "dynamics", "control", "sysid", "mlc", "plot"]
 decomp = ["dep:dds-decomp"]
 spectral = ["dep:dds-spectral"]
 dynamics = ["dep:dds-dynamics"]
 control = ["dep:dds-control"]
 sysid = ["dep:dds-sysid"]
+mlc = ["dep:dds-mlc"]
 plot = ["dep:dds-plot"]
 
 [dependencies]
@@ -22,6 +23,7 @@ dds-spectral = { workspace = true, optional = true }
 dds-dynamics = { workspace = true, optional = true }
 dds-control = { workspace = true, optional = true }
 dds-sysid = { workspace = true, optional = true }
+dds-mlc = { workspace = true, optional = true }
 dds-plot = { workspace = true, optional = true }
 
 [lints]
