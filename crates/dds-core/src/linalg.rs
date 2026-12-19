@@ -70,6 +70,26 @@ pub fn vstack(blocks: &[MatRef<'_>]) -> Mat {
     out
 }
 
+/// Every entry, column by column (faer's storage order).
+pub fn entries(a: MatRef<'_>) -> impl Iterator<Item = f64> + '_ {
+    a.col_iter().flat_map(|col| col.iter().copied())
+}
+
+/// Largest absolute entry, `max |a_ij|` (0 for an empty matrix).
+pub fn max_abs(a: MatRef<'_>) -> f64 {
+    entries(a).fold(0.0, |m, v| m.max(v.abs()))
+}
+
+/// Smallest and largest finite entries, or `None` if there are none.
+pub fn min_max(a: MatRef<'_>) -> Option<(f64, f64)> {
+    entries(a)
+        .filter(|v| v.is_finite())
+        .fold(None, |acc, v| match acc {
+            None => Some((v, v)),
+            Some((lo, hi)) => Some((lo.min(v), hi.max(v))),
+        })
+}
+
 /// Mean of each row (returns a column of length `nrows`).
 pub fn row_means(a: MatRef<'_>) -> Vec<f64> {
     a.row_iter()
@@ -111,6 +131,23 @@ pub fn solve(a: MatRef<'_>, b: MatRef<'_>) -> Mat {
     let mut x = b.to_owned();
     a.partial_piv_lu().solve_in_place(&mut x);
     x
+}
+
+/// Moore–Penrose pseudoinverse `A⁺` via the thin SVD, dropping singular values below
+/// `max(m, n) · ε · σ_max` (MATLAB's `pinv` default). `A⁺ b` is the least-squares
+/// solution for tall `A` and the minimum-norm solution for wide `A`.
+pub fn pinv(a: MatRef<'_>) -> Result<Mat> {
+    let svd = a.thin_svd()?;
+    let s = svd.S().column_vector();
+    let smax = s.iter().copied().fold(0.0, f64::max);
+    let tol = a.nrows().max(a.ncols()) as f64 * f64::EPSILON * smax;
+    // A⁺ = (V Σ⁺) Uᵀ: scale V's columns by 1/σ_k (0 below the cutoff), one product.
+    let mut vs = svd.V().to_owned();
+    for (k, &sk) in s.iter().enumerate() {
+        let w = if sk > tol { 1.0 / sk } else { 0.0 };
+        vs.col_mut(k).iter_mut().for_each(|x| *x *= w);
+    }
+    Ok(vs * svd.U().transpose())
 }
 
 /// Least-squares solution of `A X = B` for tall `A` (Householder QR).
@@ -187,6 +224,37 @@ pub fn expm(a: MatRef<'_>) -> Mat {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pinv_wide_gives_minimum_norm_solution() {
+        let a = Mat::from_fn(3, 5, |i, j| {
+            ((i * 7 + j * 3) % 5) as f64 - 1.5 + 0.1 * j as f64
+        });
+        let ap = pinv(a.as_ref()).unwrap();
+        assert_eq!((ap.nrows(), ap.ncols()), (5, 3));
+        // Penrose conditions: A A⁺ A = A and A⁺ A A⁺ = A⁺.
+        assert!(relative_error(a.as_ref(), (&a * &ap * &a).as_ref()) < 1e-12);
+        assert!(relative_error(ap.as_ref(), (&ap * &a * &ap).as_ref()) < 1e-12);
+        // A⁺ b solves A x = b and lies in the row space (orthogonal to the null space).
+        let b = Mat::from_fn(3, 1, |i, _| [1.0, -2.0, 0.5][i]);
+        let x = &ap * &b;
+        assert!(relative_error(b.as_ref(), (&a * &x).as_ref()) < 1e-12);
+    }
+
+    #[test]
+    fn entry_helpers() {
+        let a = Mat::from_fn(2, 3, |i, j| {
+            if (i, j) == (1, 2) {
+                f64::NAN
+            } else {
+                i as f64 - 2.0 * j as f64
+            }
+        });
+        assert_eq!(entries(a.as_ref()).count(), 6);
+        assert_eq!(min_max(a.as_ref()), Some((-4.0, 1.0)));
+        assert!((max_abs(Mat::from_fn(1, 2, |_, j| [0.5, -2.0][j]).as_ref()) - 2.0).abs() < 1e-15);
+        assert_eq!(min_max(Mat::zeros(0, 0).as_ref()), None);
+    }
+
     use super::*;
     use approx::assert_relative_eq;
 

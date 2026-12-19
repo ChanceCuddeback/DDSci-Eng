@@ -1,9 +1,12 @@
-//! Shared setup for the Chapter 8 inverted-pendulum-on-a-cart examples (Section 8.7).
+//! Shared setup for the Chapter 8 examples: the inverted pendulum on a cart
+//! (Section 8.7) and frequency-domain plotting helpers (Section 8.8).
 
 use std::f64::consts::PI;
 
 use dds::Mat;
+use dds::control::Bode;
 use dds::dynamics::systems::CartPendulum;
+use dds::plot::{LinePlot, Series};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use rand_distr::StandardNormal;
 
@@ -93,4 +96,78 @@ pub fn fmt_eigs(ev: &[dds::core::C64]) -> String {
         }
     }
     format!("[{}]", parts.join(", "))
+}
+
+/// Magnitude (dB) and phase (degrees) panels of a Bode diagram on a log
+/// frequency axis, one series per `(label, data)` pair (empty label: no legend).
+pub fn bode_panels(title: &str, curves: &[(&str, &Bode)]) -> (LinePlot, LinePlot) {
+    let mut mag = LinePlot::new()
+        .title(title)
+        .y_label("Magnitude (dB)")
+        .log_x(true);
+    let mut phase = LinePlot::new()
+        .x_label("Frequency (rad/s)")
+        .y_label("Phase (deg)")
+        .log_x(true);
+    for &(label, b) in curves {
+        let (mut m, mut p) = (
+            Series::line(&b.omega, &b.mag_db),
+            Series::line(&b.omega, &b.phase_deg),
+        );
+        if !label.is_empty() {
+            m = m.label(label);
+            p = p.label(label);
+        }
+        mag = mag.series(m);
+        phase = phase.series(p);
+    }
+    (mag, phase)
+}
+
+/// Matrix rows, one per line, with a name: `A = [ -1.0000  -2.0000 ]`.
+pub fn fmt_mat(name: &str, m: &Mat) -> String {
+    let pad = " ".repeat(name.len() + 3);
+    (0..m.nrows())
+        .map(|i| {
+            let row: Vec<String> = (0..m.ncols())
+                .map(|j| format!("{:8.4}", m[(i, j)]))
+                .collect();
+            let lead = if i == 0 {
+                format!("{name} = ")
+            } else {
+                pad.clone()
+            };
+            format!("{lead}[{} ]", row.join(" "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Split a curve into the pieces that lie inside `x_range × y_range`, so a
+/// Nyquist plot that runs off to infinity is drawn without chords across the
+/// panel.
+pub fn clip_segments(
+    x: &[f64],
+    y: &[f64],
+    x_range: (f64, f64),
+    y_range: (f64, f64),
+) -> Vec<(Vec<f64>, Vec<f64>)> {
+    let inside = |a: f64, b: f64| {
+        (x_range.0..=x_range.1).contains(&a) && (y_range.0..=y_range.1).contains(&b)
+    };
+    let mut out: Vec<(Vec<f64>, Vec<f64>)> = Vec::new();
+    let mut current = (Vec::new(), Vec::new());
+    for (&a, &b) in x.iter().zip(y) {
+        if inside(a, b) {
+            current.0.push(a);
+            current.1.push(b);
+        } else if !current.0.is_empty() {
+            out.push(std::mem::take(&mut current));
+        }
+    }
+    if current.0.len() > 1 {
+        out.push(current);
+    }
+    out.retain(|s| s.0.len() > 1);
+    out
 }

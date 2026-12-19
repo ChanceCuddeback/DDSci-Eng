@@ -8,9 +8,21 @@
 | `dev` | Integration: where finished work collects | Pull requests from feature branches |
 | `feature/<topic>` | One piece of work, e.g. `feature/ch09-era`, `fix/lqe-dims` | Your commits; branch off `dev` |
 
-Both `main` and `dev` are protected on GitHub: no direct pushes, no force
-pushes, no deletion, and the `fmt`, `clippy` and `test` CI checks must pass
-before a pull request can merge.
+`main` and `dev` are meant to be protected: no direct pushes, no force pushes,
+no deletion, and the `fmt`, `clippy` and `test` CI checks must pass before a
+pull request can merge. The rules are in
+[`.github/rulesets/protect-main-dev.json`](.github/rulesets/protect-main-dev.json).
+
+GitHub only enforces rulesets on private repos with GitHub Pro (or on public
+repos). Until then, the guard is local: run `pixi run install-hooks` once per
+clone to enable [`.githooks/pre-push`](.githooks/pre-push), which refuses direct
+pushes to `main` and `dev`, and refuses to push a feature branch that does not
+contain the latest `origin/dev` (see [Keeping up with `dev`](#keeping-up-with-dev)).
+To turn on server-side enforcement later:
+
+```sh
+gh api -X POST repos/ChanceCuddeback/DDSci-Eng/rulesets --input .github/rulesets/protect-main-dev.json
+```
 
 ## Day to day
 
@@ -19,9 +31,21 @@ git switch dev && git pull
 git switch -c feature/ch09-era
 # ... work, commit ...
 pixi run ci                      # fmt check, clippy, tests, docs: same as CI
+git fetch origin && git merge origin/dev   # required before every push
 git push -u origin feature/ch09-era
 gh pr create --base dev          # squash-merge once CI is green
 ```
+
+### Keeping up with `dev`
+
+Merge `dev` into your branch before every push. The pre-push hook enforces
+this: it fetches `dev` and refuses the push if your branch doesn't contain it.
+Merging first means conflicts turn up locally and CI tests exactly what will
+land.
+
+It matters most for stacked PRs. Once the PR below yours is squash-merged, its
+commits reach `dev` under a new hash. Merge `dev` into your branch, push, and
+retarget your PR to `dev`.
 
 Release to `main` when `dev` is in a good state:
 

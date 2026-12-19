@@ -1,0 +1,19 @@
+[package]
+name = "ch11-rl"
+description = "Chapter 11 (reinforcement learning, 2nd ed.) examples"
+version.workspace = true
+edition.workspace = true
+# Burn 0.22 needs Rust 1.95; the library crates keep the workspace MSRV.
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-rl.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+burn.workspace = true
+
+[lints]
+workspace = true

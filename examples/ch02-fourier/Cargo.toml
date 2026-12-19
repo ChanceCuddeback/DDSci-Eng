@@ -1,0 +1,16 @@
+[package]
+name = "ch02-fourier"
+description = "Chapter 2 (Fourier and wavelet transforms) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+
+[lints]
+workspace = true

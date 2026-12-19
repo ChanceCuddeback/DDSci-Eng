@@ -1,0 +1,16 @@
+[package]
+name = "ch09-balanced"
+description = "Chapter 9 (balanced models for control) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+
+[lints]
+workspace = true
