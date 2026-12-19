@@ -22,6 +22,7 @@ dds-plot = { path = "crates/dds-plot" }
 dds-sparse = { path = "crates/dds-sparse" }
 dds-regression = { path = "crates/dds-regression" }
 dds-rl = { path = "crates/dds-rl" }
+dds-interp = { path = "crates/dds-interp" }
 
 # External (pinned to minor version: 0.x crates break on minor bumps)
 faer = "0.24"

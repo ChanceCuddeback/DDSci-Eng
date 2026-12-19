@@ -9,7 +9,7 @@ reusable Rust library plus one example package per chapter.
 crates/
   dds/            umbrella crate: re-exports everything behind Cargo features
   dds-core/       Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
-                  expm/solve/inv/pinv/rank, MATLAB backslash (basic solution from
+                  expm/solve/inv/pinv/rank/cond, MATLAB backslash (basic solution from
                   column-pivoted QR), cubic splines, entry-wise helpers (max_abs,
                   min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
   dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
@@ -33,6 +33,10 @@ crates/
                   IIR / discretized transfer functions (Ch 10)
   dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs, ERA, OKID (DMD/SINDy to come)
   dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
+  dds-interp/     Ch 12: gappy POD (optionally quadrature-weighted) with κ(M), greedy
+                  sensor placement (min condition number, diagonal-dominance proxy),
+                  maximal-variance candidates (mode extrema), DEIM and Q-DEIM indices and
+                  the DEIM projector U (PᵀU)⁻¹ for real or complex bases
   dds-plot/       Figure grids of line plots (linear/log axes, bars), box plots
                   (matplotlib's quartiles, whiskers and fliers) and matrix images
                   (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
@@ -57,6 +61,9 @@ examples/
   ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
   ch09-balanced/  gramian_ellipses, balanced_truncation, era_okid, okid_impulse
   ch10-data-driven-control/  ga_pid (10.2); esc_static, esc_rhp_zero (10.3)
+  ch12-interp/    gappy_reconstruction (12.1); gappy_convergence (12.2);
+                  condition_placement (12.3); variance_placement (12.4);
+                  deim_harmonic (12.5); deim_nls (12.6, with Q-DEIM)
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -103,6 +110,8 @@ cargo run -p ch09-balanced --bin era_okid             # Figs 9.6–9.7
 cargo run -p ch10-data-driven-control --bin ga_pid       # Figs 10.11–10.15 -> output/ch10/*.png
 cargo run -p ch10-data-driven-control --bin esc_static   # Figs 10.18–10.19
 cargo run -p ch10-data-driven-control --bin esc_rhp_zero # Fig 10.21
+cargo run -p ch12-interp --bin condition_placement    # Figs 12.8–12.11 -> output/ch12/*.png
+cargo run -p ch12-interp --bin deim_nls               # Fig 12.16: NLS POD–DEIM ROM, Q-DEIM
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
@@ -169,6 +178,32 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   block is a step ("Step in J"); `esc_rhp_zero` uses the step.
 - **Code 10.1** is cut off in the PDF after the `lsim` line; the cost is the LQR
   cost stated in the text, `J = ∫ Q (1 − y)² + R u² dt` (rectangle rule).
+- **Ch 12 (gappy POD, DEIM)**:
+  - Code 12.5 (and `CH12_SEC03_1`, `CH12_SEC04_1`) loops over `n − jsense` candidate
+    sensors (`n − jsense − 1` in Python) at step `jsense`, so the last free grid point
+    is never tried. `dds_interp::greedy_placement` tries all of them.
+  - The text for the condition-number proxy (Sec. 12.3) prints the wrong two lines of
+    code (`nall=setdiff(nall,ns)` and `P=zeros(n,1); P(ns)=1;`). The change is
+    `con = 2*sum(diag(M2)) - sum(M2(:))` with `argmax`, as in the notebook.
+  - Until 10 sensors are placed for the 10-mode basis, `M` is singular and `κ(M)` is
+    rounding noise, so the first nine condition-number choices depend on the
+    floating-point details. The book's first four sensors are x23, x52, x37, x77;
+    NumPy picks x59, x42, x28, x72 and `condition_placement` x23, x68, x76, x51.
+    From the tenth sensor on, NumPy and Rust agree step for step (`κ` to 1e-14). The
+    proxy reproduces the book's x37, x38, x36, x31 exactly.
+  - `CH12_SEC02_1` and `CH12_SEC04_1` draw sensors with `np.random.choice(n, k)`,
+    i.e. *with* replacement, where the book's `randsample(n, k)` draws without. The
+    Sec. 12.2 notebook also appends `Cfull` instead of `log(Cfull)` to the
+    condition-number bars, and `CH12_SEC04_1` uses all 55 extrema for bar (c) of
+    Fig. 12.14 (the caption says a random 20) and sorts the 100 errors and condition
+    numbers separately for bar (d). The notebooks call `np.math.factorial`, which
+    NumPy 2.0 removed.
+  - The DEIM notebooks project with `Psi.T` where MATLAB's `Psi'` is the conjugate
+    transpose. That is wrong for complex POD modes; it works only because LAPACK
+    returns nearly real modes for the NLS data (|Im Ψ| < 0.007).
+  - Sec. 12.6 calls `ode45` a "4th-order Runge-Kutta routine"; it is the adaptive
+    Dormand–Prince 4(5) pair. The rank-3 DEIM ROM reproduces `|u|` to 3% but drifts in
+    phase: the error in `u` itself is 36% by `t = 2π` (in NumPy too).
 
 ## Comparing against the Python reference
 
@@ -204,6 +239,13 @@ convex objective). The elastic net matches scikit-learn's `ElasticNet` to roundi
 square-root LASSO agrees with cvxpy to 1e-5 and reaches a slightly lower objective.
 On the degree-19 library of Sec. 4.4, `pinv` agrees with NumPy's to 1e-6; that
 library's condition number limits the agreement.
+
+`py/ch12_interp_reference.py` re-runs the Ch 12 notebooks with fixed masks. Given
+NumPy's harmonic-oscillator modes, the gappy matrices, fits and condition numbers agree
+to 1e-14, the greedy placements step for step once `M` has full rank, the proxy and
+extrema selections exactly. The modes themselves agree to 1e-4 (both take 9th-order
+FFT derivatives, which amplify rounding). The NLS snapshots agree with SciPy's DOP853
+at rtol 1e-11 to 1e-7, and the DEIM ROM to 4e-8; the DEIM and Q-DEIM points match.
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use

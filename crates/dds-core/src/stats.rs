@@ -37,6 +37,20 @@ pub fn trapezoid(y: &[f64], x: &[f64]) -> f64 {
         .sum()
 }
 
+/// Trapezoidal-rule quadrature weights `w` for abscissae `x`, so that
+/// `Σ wᵢ yᵢ` equals [`trapezoid`]`(y, x)`: half the neighbouring spacing at each end,
+/// the average of the two neighbouring spacings inside. Fewer than two points give
+/// zero weights.
+pub fn trapezoid_weights(x: &[f64]) -> Vec<f64> {
+    let mut w = vec![0.0; x.len()];
+    for (k, xw) in x.windows(2).enumerate() {
+        let h = 0.5 * (xw[1] - xw[0]);
+        w[k] += h;
+        w[k + 1] += h;
+    }
+    w
+}
+
 /// Counts of `values` in the bins between consecutive `edges` (`np.histogram(values,
 /// bins=edges)[0]`): bins are half-open `[e_k, e_{k+1})` except the last, which also
 /// includes its right edge. Values outside the edges are ignored.
@@ -79,6 +93,16 @@ mod tests {
         assert_relative_eq!(median([4.0, 1.0, 3.0, 2.0]), 2.5);
         assert!(mean(std::iter::empty()).is_nan());
         assert!(median(Vec::new()).is_nan());
+    }
+
+    #[test]
+    fn trapezoid_weights_reproduce_trapezoid() {
+        let x = [0.0, 0.1, 0.3, 0.6, 1.0];
+        let y: Vec<f64> = x.iter().map(|t: &f64| t.sin() + t * t).collect();
+        let w = trapezoid_weights(&x);
+        let s: f64 = w.iter().zip(&y).map(|(a, b)| a * b).sum();
+        assert_relative_eq!(s, trapezoid(&y, &x), epsilon = 1e-15);
+        assert_eq!(trapezoid_weights(&[1.0]), vec![0.0]);
     }
 
     #[test]

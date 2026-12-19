@@ -1,0 +1,16 @@
+[package]
+name = "ch12-interp"
+description = "Chapter 12 (interpolation for parametric ROMs) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rustfft.workspace = true
+
+[lints]
+workspace = true
