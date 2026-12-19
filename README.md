@@ -9,11 +9,16 @@ reusable Rust library plus one example package per chapter.
 crates/
   dds/            umbrella crate: re-exports everything behind Cargo features
   dds-core/       Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
-                  expm/solve/inv/rank, cubic splines, entry-wise helpers (max_abs,
-                  min_max), mean/median
+                  expm/solve/inv/pinv/rank, cubic splines, entry-wise helpers (max_abs,
+                  min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
   dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
   dds-spectral/   Ch 2: Fourier series, 1-D/2-D FFT, PSD filtering, spectral derivatives,
-                  spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets
+                  spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets;
+                  DCT-II/III and DCT basis matrices (Ch 3)
+  dds-sparse/     Ch 3: basis pursuit (interior point) and denoising (LASSO homotopy) with
+                  certified exact solutions, CoSaMP/OMP, LASSO + k-fold CV + debiasing,
+                  L1 (robust) regression, sparse representation classification, robust PCA,
+                  QR-pivoted sparse sensor placement
   dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum
   dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
                   Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
@@ -21,8 +26,8 @@ crates/
                   Ch 9: discrete models + dlyap, Hankel singular values, balanced
                   truncation, balanced POD
   dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs, ERA, OKID (DMD/SINDy to come)
-  dds-plot/       Figure grids of line plots (linear/log axes) and matrix images,
-                  animated GIFs (plotters)
+  dds-plot/       Figure grids of line plots (linear/log axes, bars) and matrix images
+                  (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
   ch01-svd/       svd_image_compression, rsvd_comparison, optimal_threshold
@@ -31,6 +36,9 @@ examples/
                   fft_heat, fft_wave, fft_burgers, spectrogram_chirp, spectrogram_beethoven,
                   wavelets, fft2_image, fft_compress, fft_image_denoise,
                   wavelet_decomposition, wavelet_compress
+  ch03-sparsity/  jelly_compress, underdetermined, audio_cs, measurement_matrices,
+                  robust_regression, lasso_cv, sparse_classification, rpca_faces,
+                  sensor_placement
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
                   lqg_cart_pendulum, sensor_selection (8.7); cruise_control (8.1);
                   bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
@@ -45,9 +53,10 @@ data/             extra datasets of your own (not committed)
 output/           generated figures and reference arrays (not committed)
 ```
 
-Dependency direction: `dds-core` ← `dds-decomp`, `dds-control` ← `dds-sysid`, and
-`dds-core` ← `dds-dynamics` ← `dds-spectral` (the spectral PDEs implement `Dynamics`);
-everything else depends only on `dds-core`; `dds` depends on all of them.
+Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sparse`, `dds-decomp` and
+`dds-control` ← `dds-sysid`, and `dds-core` ← `dds-dynamics` ← `dds-spectral` (the
+spectral PDEs implement `Dynamics`); everything else depends only on `dds-core`;
+`dds` depends on all of them.
 
 ## Setup
 
@@ -65,6 +74,8 @@ cargo run -p ch01-svd --bin rsvd_comparison
 cargo run -p ch01-svd --bin optimal_threshold
 cargo run -p ch02-fourier --bin fft_burgers         # -> output/ch02/*.png (one binary per figure)
 cargo run -p ch02-fourier --bin wavelet_compress
+cargo run -p ch03-sparsity --bin audio_cs           # -> output/ch03/*.png
+cargo run --release -p ch03-sparsity --bin rpca_faces   # ~1 min: 530 SVDs of 32256 × 64
 cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
 cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
 cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
@@ -105,6 +116,11 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   (the two differ by 0.2%). The wavelet compression notebook (`CH02_SEC06_5`) takes its
   threshold over the zero-padded `coeffs_to_array` output; `HaarCoeffs2::compress` uses
   the coefficients themselves (thresholds differ by < 0.1%).
+- **Ch 3 notebooks** solve their L1 problems with SciPy's SLSQP, which stops far from
+  the optimum (the book uses CVX). The sparse representation notebook also divides the
+  least-squares coefficients by the downsampled library's column norms, although they
+  multiply the full-resolution training faces; `sparse_classification` leaves that out.
+  The audio notebook imports a `cosamp_fn` module that is not in the repository.
 
 ## Comparing against the Python reference
 
@@ -125,6 +141,13 @@ where the notebooks' `odeint` tolerance limits agreement to 1e-7 to 1e-10; and F
 compression at 10%, where the coefficient at the threshold belongs to a conjugate pair
 tied to within rounding, which rustfft and numpy break differently (one coefficient of
 3 million). Haar wavelet compression matches PyWavelets bit for bit.
+
+`py/ch03_sparsity_reference.py` solves the Ch 3 convex programs with cvxpy (Clarabel)
+and polishes them on their support, checking a dual certificate, so the references are
+exact; the Rust solvers return certified solutions, and everything agrees to rounding
+(1e-13 or better): basis pursuit, basis pursuit denoising, LAD regression, CoSaMP (a NumPy
+port selects the same support), LASSO cross-validation against scikit-learn, robust
+PCA (same iteration count), the skimage face downsampling, and the QR sensor pivots.
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use

@@ -6,6 +6,7 @@
 //! | [`core`] | `dds-core` | shared types, grids, image I/O |
 //! | `decomp` | `dds-decomp` | 1: SVD, PCA, randomized SVD |
 //! | `spectral` | `dds-spectral` | 2: Fourier series, FFT, spectral PDEs, spectrograms, wavelets |
+//! | `sparse` | `dds-sparse` | 3: compressed sensing, LASSO, robust PCA, sensor placement |
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
 //! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, ERA |
@@ -28,6 +29,8 @@ pub use dds_decomp as decomp;
 pub use dds_dynamics as dynamics;
 #[cfg(feature = "plot")]
 pub use dds_plot as plot;
+#[cfg(feature = "sparse")]
+pub use dds_sparse as sparse;
 #[cfg(feature = "spectral")]
 pub use dds_spectral as spectral;
 #[cfg(feature = "sysid")]
@@ -46,4 +49,6 @@ pub mod prelude {
     pub use dds_dynamics::{Dynamics, linearize, rk4, rk4_controlled};
     #[cfg(feature = "plot")]
     pub use dds_plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+    #[cfg(feature = "sparse")]
+    pub use dds_sparse::{BpOptions, basis_pursuit, cosamp, lasso, rpca};
 }

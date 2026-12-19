@@ -1,4 +1,4 @@
-//! Fourier and wavelet analysis (Brunton & Kutz, Ch. 2).
+//! Fourier, cosine and wavelet analysis (Brunton & Kutz, Ch. 2; the DCT of Ch. 3).
 //!
 //! FFT conventions follow `NumPy` and MATLAB: unnormalized forward transform,
 //! `1/n`-normalized inverse, frequencies in FFT order.
@@ -7,12 +7,14 @@
 //! |---|---|---|
 //! | [`series`] | 2.1 | Fourier series coefficients, partial sums, truncation error |
 //! | [`fft`](mod@fft) | 2.2, 2.6 | 1-D and 2-D FFT, `fftfreq`, `fftshift`, PSD, DFT matrix |
+//! | [`dct`](mod@dct) | 3.3 | DCT-II/III and DCT basis matrices (SciPy conventions) |
 //! | [`derivative`] | 2.2 | spectral derivatives, [`SpectralGrid`], finite differences |
 //! | [`filter`] | 2.2, 2.6 | PSD denoising, FFT image compression, low-pass filter |
 //! | [`pde`] | 2.3 | heat, advection and Burgers' equations, solved spectrally |
 //! | [`stft`] | 2.4 | Hann window, spectrogram |
 //! | [`wavelet`] | 2.5, 2.6 | Haar and Mexican hat wavelets, 2-D Haar transform, compression |
 
+pub mod dct;
 pub mod derivative;
 pub mod fft;
 pub mod filter;
@@ -21,6 +23,7 @@ pub mod series;
 pub mod stft;
 pub mod wavelet;
 
+pub use dct::{dct, dct_matrix, dct_matrix_rows, idct, idct_matrix};
 pub use derivative::{SpectralGrid, forward_difference, spectral_derivative, wavenumbers};
 pub use fft::{
     CMat, dft_matrix, fft, fft_in_place, fft2, fftfreq, fftshift, fftshift2, ifft, ifft_in_place,

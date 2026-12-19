@@ -18,6 +18,7 @@ dds-dynamics = { path = "crates/dds-dynamics" }
 dds-control = { path = "crates/dds-control" }
 dds-sysid = { path = "crates/dds-sysid" }
 dds-plot = { path = "crates/dds-plot" }
+dds-sparse = { path = "crates/dds-sparse" }
 
 # External (pinned to minor version: 0.x crates break on minor bumps)
 faer = "0.24"

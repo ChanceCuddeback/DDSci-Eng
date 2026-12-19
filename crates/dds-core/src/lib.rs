@@ -6,6 +6,7 @@
 //! * [`grid`]: `linspace`, `logspace`, `arange`, `meshgrid`.
 //! * [`interp`]: cubic splines (SciPy's `CubicSpline` / `interp1d(kind='cubic')`).
 //! * [`image_io`]: grayscale images to and from matrices.
+//! * [`imgproc`]: Gaussian blur and anti-aliased resize (`scipy.ndimage` / `skimage`).
 //! * [`matlab`]: numeric arrays from MATLAB `.mat` files.
 //! * [`linalg`]: small helpers missing from faer (rank, norms, entry-wise max/min,
 //!   column/row ops).
@@ -14,6 +15,7 @@
 pub mod error;
 pub mod grid;
 pub mod image_io;
+pub mod imgproc;
 pub mod interp;
 pub mod linalg;
 pub mod matlab;

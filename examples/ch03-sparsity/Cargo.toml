@@ -1,0 +1,16 @@
+[package]
+name = "ch03-sparsity"
+description = "Chapter 3 (sparsity and compressed sensing) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+
+[lints]
+workspace = true

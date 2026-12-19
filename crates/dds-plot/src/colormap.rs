@@ -1,9 +1,12 @@
 //! Colormaps for rendering matrices as images.
 
+use std::sync::Arc;
+
+use dds_core::MatRef;
 use plotters::style::RGBColor;
 
 /// Mapping from a normalized value in `[0, 1]` to a color.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Colormap {
     /// Black to white, for photographs and magnitudes.
     #[default]
@@ -12,6 +15,9 @@ pub enum Colormap {
     Viridis,
     /// Blue, white, red: for signed fields (modes, vorticity); center your data at 0.5.
     RdBu,
+    /// A fixed list of colors, each taking an equal share of `[0, 1]` with no blending
+    /// (matplotlib's `ListedColormap`). Build with [`Colormap::listed`].
+    Listed(Arc<[(u8, u8, u8)]>),
 }
 
 const VIRIDIS: [(u8, u8, u8); 9] = [
@@ -37,8 +43,32 @@ const RDBU: [(u8, u8, u8); 7] = [
 ];
 
 impl Colormap {
+    /// A [`Colormap::Listed`] from an `N × 3` matrix of RGB values in `[0, 1]`, such as
+    /// the book's `CC2.mat`. Values outside `[0, 1]` are clamped.
+    ///
+    /// # Panics
+    ///
+    /// If `rgb` is empty or does not have three columns.
+    pub fn listed(rgb: MatRef<'_>) -> Self {
+        assert!(
+            rgb.nrows() > 0 && rgb.ncols() == 3,
+            "need an N × 3 RGB table"
+        );
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped to [0, 255] before the cast"
+        )]
+        let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        Self::Listed(
+            (0..rgb.nrows())
+                .map(|i| (byte(rgb[(i, 0)]), byte(rgb[(i, 1)]), byte(rgb[(i, 2)])))
+                .collect(),
+        )
+    }
+
     /// Color for `t` in `[0, 1]` (clamped).
-    pub fn color(self, t: f64) -> RGBColor {
+    pub fn color(&self, t: f64) -> RGBColor {
         let t = if t.is_finite() {
             t.clamp(0.0, 1.0)
         } else {
@@ -51,6 +81,12 @@ impl Colormap {
             }
             Self::Viridis => interpolate(&VIRIDIS, t),
             Self::RdBu => interpolate(&RDBU, t),
+            Self::Listed(colors) => {
+                // matplotlib: bin ⌊t N⌋, with t = 1 in the last bin.
+                let n = colors.len();
+                let (r, g, b) = colors[((t * n as f64) as usize).min(n - 1)];
+                RGBColor(r, g, b)
+            }
         }
     }
 }
@@ -70,4 +106,21 @@ pub fn lighten(c: RGBColor, amount: f64) -> RGBColor {
     let t = amount.clamp(0.0, 1.0);
     let f = |v: u8| (f64::from(v) + t * (255.0 - f64::from(v))).round() as u8;
     RGBColor(f(c.0), f(c.1), f(c.2))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dds_core::Mat;
+
+    #[test]
+    fn listed_colormap_bins_without_blending() {
+        let rgb = Mat::from_fn(4, 3, |i, _| i as f64 / 3.0);
+        let cm = Colormap::listed(rgb.as_ref());
+        let gray = |t: f64| cm.color(t).0;
+        assert_eq!(
+            [gray(0.0), gray(0.24), gray(0.26), gray(0.99), gray(1.0)],
+            [0, 0, 85, 255, 255]
+        );
+    }
 }

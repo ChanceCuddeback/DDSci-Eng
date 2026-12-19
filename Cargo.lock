@@ -330,6 +330,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch03-sparsity"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+ "rand 0.10.5",
+ "rand_distr 0.6.0",
+]
+
+[[package]]
 name = "ch08-cartpole-app"
 version = "0.1.0"
 dependencies = [
@@ -582,6 +593,7 @@ dependencies = [
  "dds-decomp",
  "dds-dynamics",
  "dds-plot",
+ "dds-sparse",
  "dds-spectral",
  "dds-sysid",
 ]
@@ -643,6 +655,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dds-sparse"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-core",
+ "dds-decomp",
+ "rand 0.10.5",
+ "rand_distr 0.6.0",
+]
+
+[[package]]
 name = "dds-spectral"
 version = "0.1.0"
 dependencies = [
@@ -689,7 +712,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2605,7 +2628,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
