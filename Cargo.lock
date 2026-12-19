@@ -375,6 +375,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch10-data-driven-control"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+ "rand 0.10.5",
+ "rand_distr 0.6.0",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -592,6 +603,7 @@ dependencies = [
  "dds-core",
  "dds-decomp",
  "dds-dynamics",
+ "dds-mlc",
  "dds-plot",
  "dds-sparse",
  "dds-spectral",
@@ -643,6 +655,16 @@ dependencies = [
  "anyhow",
  "dds-core",
  "npyz 0.9.1",
+]
+
+[[package]]
+name = "dds-mlc"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-control",
+ "dds-core",
+ "rand 0.10.5",
 ]
 
 [[package]]

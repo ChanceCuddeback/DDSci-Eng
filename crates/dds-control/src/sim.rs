@@ -86,17 +86,48 @@ impl Discrete {
                 x0.len()
             )));
         }
+        // Plain loops over row-major copies of the matrices: for the small models
+        // simulated over many samples here, per-step matrix products spend most
+        // of their time allocating.
+        let row_major = |m: &Mat| -> Vec<f64> {
+            (0..m.nrows())
+                .flat_map(|i| (0..m.ncols()).map(move |j| m[(i, j)]))
+                .collect()
+        };
+        let (a, b, c, d) = (
+            row_major(&self.a),
+            row_major(&self.b),
+            row_major(&self.c),
+            row_major(&self.d),
+        );
+        // Row `i` of a row-major matrix with `v.len()` columns, dotted with `v`.
+        let dot = |m: &[f64], i: usize, v: &[f64]| -> f64 {
+            m[i * v.len()..(i + 1) * v.len()]
+                .iter()
+                .zip(v)
+                .map(|(mij, vj)| mij * vj)
+                .sum()
+        };
         let steps = u.ncols();
         let mut x = Mat::zeros(n, steps);
         let mut y = Mat::zeros(p, steps);
-        let mut xk = Mat::from_fn(n, 1, |i, _| x0[i]);
+        let mut xk = x0.to_vec();
+        let mut next = vec![0.0; n];
+        let mut uk = vec![0.0; q];
         for k in 0..steps {
-            let uk = u.subcols(k, 1);
-            x.as_mut().subcols_mut(k, 1).copy_from(&xk);
-            y.as_mut()
-                .subcols_mut(k, 1)
-                .copy_from(&self.c * &xk + &self.d * uk);
-            xk = &self.a * &xk + &self.b * uk;
+            for (j, v) in uk.iter_mut().enumerate() {
+                *v = u[(j, k)];
+            }
+            for (i, &v) in xk.iter().enumerate() {
+                x[(i, k)] = v;
+            }
+            for i in 0..p {
+                y[(i, k)] = dot(&c, i, &xk) + dot(&d, i, &uk);
+            }
+            for (i, v) in next.iter_mut().enumerate() {
+                *v = dot(&a, i, &xk) + dot(&b, i, &uk);
+            }
+            std::mem::swap(&mut xk, &mut next);
         }
         Ok(LsimResult { y, x })
     }

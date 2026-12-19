@@ -275,11 +275,19 @@ impl LinePlot {
         // Only on linear axes: a log axis never has a tick at zero.
         let span = |lo: f64, hi: f64, log: bool| if log { 0.0 } else { (hi - lo).abs() };
         let spans = (span(x.0, x.1, self.log_x), span(y.0, y.1, self.log_y));
+        // Log axes get explicit ticks: plotters places none on a range shorter
+        // than a decade.
+        let log_axis = |r: std::ops::Range<f64>| {
+            let (major, minor) = log_ticks(r.start, r.end);
+            r.log_scale()
+                .with_key_points(major)
+                .with_light_points(minor)
+        };
         match (self.log_x, self.log_y) {
             (false, false) => self.draw_with(area, xr, yr, spans),
-            (false, true) => self.draw_with(area, xr, yr.log_scale(), spans),
-            (true, false) => self.draw_with(area, xr.log_scale(), yr, spans),
-            (true, true) => self.draw_with(area, xr.log_scale(), yr.log_scale(), spans),
+            (false, true) => self.draw_with(area, xr, log_axis(yr), spans),
+            (true, false) => self.draw_with(area, log_axis(xr), yr, spans),
+            (true, true) => self.draw_with(area, log_axis(xr), log_axis(yr), spans),
         }
     }
 
@@ -381,6 +389,41 @@ impl LinePlot {
     }
 }
 
+/// Labeled (major) and grid-only (minor) ticks for a log axis over `[lo, hi]`.
+///
+/// Major ticks are the powers of ten in range; when there are fewer than three,
+/// `1, 2, 5 × 10ᵏ`, and when even those are fewer than three, every
+/// `m × 10ᵏ` for `m = 1…9`. Minor ticks are every `m × 10ᵏ`, or every
+/// `m × 10ᵏ` at a tenth of that spacing when the major ticks already use them.
+fn log_ticks(lo: f64, hi: f64) -> (Vec<f64>, Vec<f64>) {
+    let (lo, hi) = (lo.min(hi), lo.max(hi));
+    if !(lo > 0.0 && hi.is_finite()) {
+        return (Vec::new(), Vec::new());
+    }
+    let in_range = |v: &f64| *v >= lo * (1.0 - 1e-12) && *v <= hi * (1.0 + 1e-12);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "decade exponents of f64 fit in i32"
+    )]
+    let decades = (lo.log10().floor() as i32)..=(hi.log10().ceil() as i32);
+    let with = |mantissas: &[f64], step: f64| -> Vec<f64> {
+        decades
+            .clone()
+            .flat_map(|k| mantissas.iter().map(move |m| m * step * 10f64.powi(k)))
+            .filter(in_range)
+            .collect()
+    };
+    let all: Vec<f64> = (1..10).map(f64::from).collect();
+    let tenths: Vec<f64> = (10..100).map(f64::from).collect();
+    for major in [&[1.0][..], &[1.0, 2.0, 5.0]] {
+        let ticks = with(major, 1.0);
+        if ticks.len() >= 3 {
+            return (ticks, with(&all, 1.0));
+        }
+    }
+    (with(&all, 1.0), with(&tenths, 0.1))
+}
+
 /// Compact tick label: integers without a decimal point, otherwise up to 3 decimals
 /// (or scientific notation for very small/large magnitudes).
 /// `0` for values that are only round-off relative to the axis `span`.
@@ -404,7 +447,31 @@ fn tick(v: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{snap_zero, tick};
+    use super::{log_ticks, snap_zero, tick};
+
+    fn close(got: &[f64], want: &[f64]) -> bool {
+        got.len() == want.len()
+            && got
+                .iter()
+                .zip(want)
+                .all(|(g, w)| (g - w).abs() <= 1e-12 * w)
+    }
+
+    #[test]
+    fn log_ticks_by_span() {
+        // Several decades: powers of ten, minor grid at every m × 10^k.
+        let (major, minor) = log_ticks(0.05, 2000.0);
+        assert!(close(&major, &[0.1, 1.0, 10.0, 100.0, 1000.0]));
+        assert_eq!(minor.len(), 5 + 9 * 4 + 2); // 0.05–0.09, four decades, 1000–2000
+        // About one decade: 1-2-5.
+        let (major, _) = log_ticks(1.5, 30.0);
+        assert!(close(&major, &[2.0, 5.0, 10.0, 20.0]));
+        // Under a decade: every integer mantissa.
+        let (major, minor) = log_ticks(1.4, 4.2);
+        assert!(close(&major, &[2.0, 3.0, 4.0]));
+        assert!(minor.len() > major.len());
+        assert!(log_ticks(0.0, 1.0).0.is_empty());
+    }
 
     #[test]
     fn tick_labels() {

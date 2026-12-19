@@ -15,6 +15,8 @@
 //!   [`step`], [`impulse`]).
 //! * [`TransferFunction`]: SISO rational transfer functions with arithmetic,
 //!   [`feedback`](TransferFunction::feedback), `ss2tf` / `tf2ss` conversions.
+//! * [`filter`]: sample-by-sample filters: Butterworth [`butter`] / [`Iir`] and
+//!   stepped discrete models ([`DiscreteFilter`]) (Ch. 10).
 //! * [`freq`]: Bode data, gain/phase/stability [`margins`], peak gain and the
 //!   [`hinf_norm`] (robust control, Sec. 8.8).
 //!
@@ -28,6 +30,7 @@
 //! H∞ synthesis.
 
 pub mod balance;
+pub mod filter;
 pub mod freq;
 pub mod lyapunov;
 pub mod place;
@@ -39,6 +42,7 @@ mod statespace;
 mod tf;
 
 pub use balance::{BalancingTransform, Bpod, balancing_transform, bpod, hankel_singular_values};
+pub use filter::{Band, DiscreteFilter, Iir, SisoFilter, butter};
 pub use freq::{Bode, Crossing, Margins, SisoResponse, bode, hinf_norm, margins, peak_gain};
 pub use lyapunov::{dlyap, gram_ctrb, gram_obsv, lyap};
 pub use place::place;

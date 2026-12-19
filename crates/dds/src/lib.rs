@@ -10,6 +10,7 @@
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
 //! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, ERA |
+//! | `mlc` | `dds-mlc` | 10: genetic algorithms, extremum-seeking control |
 //! | `plot` | `dds-plot` | figures |
 //!
 //! In another project:
@@ -27,6 +28,8 @@ pub use dds_control as control;
 pub use dds_decomp as decomp;
 #[cfg(feature = "dynamics")]
 pub use dds_dynamics as dynamics;
+#[cfg(feature = "mlc")]
+pub use dds_mlc as mlc;
 #[cfg(feature = "plot")]
 pub use dds_plot as plot;
 #[cfg(feature = "sparse")]

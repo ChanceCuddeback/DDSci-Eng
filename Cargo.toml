@@ -17,6 +17,7 @@ dds-spectral = { path = "crates/dds-spectral" }
 dds-dynamics = { path = "crates/dds-dynamics" }
 dds-control = { path = "crates/dds-control" }
 dds-sysid = { path = "crates/dds-sysid" }
+dds-mlc = { path = "crates/dds-mlc" }
 dds-plot = { path = "crates/dds-plot" }
 dds-sparse = { path = "crates/dds-sparse" }
 
