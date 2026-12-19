@@ -5,7 +5,7 @@
 //! * [`huber`]: Huber loss with a jointly estimated scale (scikit-learn's
 //!   `HuberRegressor`, after Owen 2007), robust to outliers in `b`.
 //!
-//! The LASSO is in `dds-sparse` (Chapter 3).
+//! The LASSO and the elastic net are in `dds-sparse`.
 
 use dds_core::{Error, Mat, MatRef, Result};
 
@@ -169,7 +169,18 @@ pub fn huber(a: MatRef<'_>, b: &[f64], opts: &HuberOptions) -> Result<HuberFit> 
     let (m, n) = (a.nrows(), a.ncols());
     let eps = opts.epsilon;
     let p = n + usize::from(opts.fit_intercept);
-    // Parameters: [x (n), c (if fitted), s = ln σ].
+    // Precondition: optimize over v with x = D v, D = diag(1 / RMS of each column), so
+    // that columns of very different size (polynomial libraries) do not stall L-BFGS.
+    // The penalty becomes α‖D v‖², so the problem is unchanged.
+    let d: Vec<f64> = (0..n)
+        .map(|j| {
+            let rms = (a.col(j).iter().map(|v| v * v).sum::<f64>() / m as f64).sqrt();
+            if rms > 0.0 { 1.0 / rms } else { 1.0 }
+        })
+        .collect();
+    let a_scaled = Mat::from_fn(m, n, |i, j| a[(i, j)] * d[j]);
+    let a = a_scaled.as_ref();
+    // Parameters: [v (n), c (if fitted), s = ln σ].
     let residuals = |w: &[f64]| -> Vec<f64> {
         let c = if opts.fit_intercept { w[n] } else { 0.0 };
         (0..m)
@@ -201,8 +212,9 @@ pub fn huber(a: MatRef<'_>, b: &[f64], opts: &HuberOptions) -> Result<HuberFit> 
             }
         }
         for j in 0..n {
-            f += opts.alpha * w[j] * w[j];
-            g[j] += 2.0 * opts.alpha * w[j];
+            let xj = d[j] * w[j];
+            f += opts.alpha * xj * xj;
+            g[j] += 2.0 * opts.alpha * d[j] * xj;
         }
         g[p] = dsigma * sigma;
         f
@@ -225,7 +237,7 @@ pub fn huber(a: MatRef<'_>, b: &[f64], opts: &HuberOptions) -> Result<HuberFit> 
         .collect();
     Ok(HuberFit {
         model: LinearFit {
-            coef: res.x[..n].to_vec(),
+            coef: res.x[..n].iter().zip(&d).map(|(v, dj)| v * dj).collect(),
             intercept: if opts.fit_intercept { res.x[n] } else { 0.0 },
         },
         scale,
