@@ -97,6 +97,21 @@ impl GridWorld {
         g
     }
 
+    /// Sutton & Barto's 6 × 9 maze (Fig. 8.2): start at (2, 0), goal at (0, 8),
+    /// and three wall segments. The only reward is +1 on reaching the goal, so
+    /// learning depends on propagating that single signal back along the path
+    /// (use `γ < 1` to prefer short paths). The shortest path is 14 steps. The
+    /// step cap is 10 000, since the first, exploring episodes are long.
+    pub fn dyna_maze() -> Self {
+        let mut g = Self::new(6, 9, (2, 0));
+        g.max_steps = 10_000;
+        for (r, c) in [(1, 2), (2, 2), (3, 2), (4, 5), (0, 7), (1, 7), (2, 7)] {
+            g.set(r, c, Cell::Wall);
+        }
+        g.set(0, 8, Cell::Terminal(1.0));
+        g
+    }
+
     /// Sutton & Barto's cliff walk (Example 6.6): a 4 × 12 grid, start at the
     /// bottom-left, goal at the bottom-right, and a cliff (−100, back to start)
     /// between them. Every other move costs −1; moves are deterministic.
@@ -343,6 +358,16 @@ mod tests {
         for (a, b) in vi.values.iter().zip(&pi.values) {
             assert!((a - b).abs() < 1e-8);
         }
+    }
+
+    #[test]
+    fn dyna_maze_shortest_path_is_14_steps() {
+        let mut g = GridWorld::dyna_maze();
+        let sol = value_iteration(&g.to_mdp(), 0.95, 1e-12, 10_000);
+        let mut rng = StdRng::seed_from_u64(0);
+        let (path, ret) = crate::tabular::rollout(&mut g, &sol.policy, &mut rng);
+        assert_eq!(path.len() - 1, 14);
+        assert!((ret - 1.0).abs() < 1e-12);
     }
 
     #[test]

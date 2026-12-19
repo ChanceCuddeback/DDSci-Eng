@@ -6,9 +6,10 @@
 //! exploration and learns the longer, safer path, so it earns more per episode.
 //!
 //! Monte Carlo control learns nothing until an episode ends, and early episodes
-//! wander for hundreds of steps (they are truncated at 1000). It only catches up
-//! after about 450 episodes on average, and a single run's greedy policy may still
-//! loop: high variance is the price of not bootstrapping.
+//! wander for hundreds of steps (they are truncated at 1000). Even averaged over
+//! 50 runs it only climbs above −100 after about 400 episodes and is still far
+//! behind the TD methods at 500; a single run's greedy policy may still loop.
+//! High variance is the price of not bootstrapping.
 //!
 //! Run: `cargo run --release -p ch11-rl --bin cliff_walking`
 
