@@ -12,7 +12,9 @@ crates/
                   expm/solve/inv/pinv/rank, MATLAB backslash (basic solution from
                   column-pivoted QR), cubic splines, entry-wise helpers (max_abs,
                   min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
-  dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA
+  dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA;
+                  an SVD through unblocked Householder QR for very long matrices, which keeps
+                  singular values faer's SVD loses below ~1e-12 σ₁ (used by HAVOK)
   dds-spectral/   Ch 2: Fourier series, 1-D/2-D FFT, PSD filtering, spectral derivatives,
                   spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets;
                   DCT-II/III and DCT basis matrices (Ch 3)
@@ -24,16 +26,19 @@ crates/
   dds-regression/ Ch 4: Nelder–Mead (SciPy `fmin`), Brent, steepest/alternating descent,
                   L-BFGS; polynomial libraries, E∞/E₁/E₂ line fits; ridge, Huber;
                   k-fold splits; KL divergence, AIC/BIC, AR(p) fits
-  dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum
+  dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum,
+                  the logistic map and the slow-manifold system of Sec. 7.4
   dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
                   Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
                   (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm;
                   Ch 9: discrete models + dlyap, Hankel singular values, balanced
                   truncation, balanced POD; Butterworth filters and sample-by-sample
                   IIR / discretized transfer functions (Ch 10)
-  dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs, ERA, OKID (DMD/SINDy to come)
+  dds-sysid/      Ch 7: exact DMD, SINDy (polynomial libraries, sequentially thresholded
+                  least squares, simulable models), EDMD, HAVOK; Ch 9: Hankel matrices,
+                  snapshot shift pairs, ERA, OKID
   dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
-  dds-plot/       Figure grids of line plots (linear/log axes, bars), box plots
+  dds-plot/       Figure grids of line plots (linear/log axes, bars), 3-D line/point plots, box plots
                   (matplotlib's quartiles, whiskers and fliers) and matrix images
                   (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
 examples/
@@ -50,6 +55,8 @@ examples/
   ch04-regression/ line_fits, gradient_descent (4.1–4.2); over_under_determined (4.3);
                   compare_regression (4.4); cross_validate (4.5); kfold_validation (4.6);
                   kl_divergence, aic_bic (4.7)
+  ch07-dynamics/  lorenz, logistic_map (7.1); dmd_cylinder (7.2); sindy_lorenz (7.3);
+                  koopman_slow_manifold (7.4); havok_lorenz (7.5)
   ch08-control/   lqr_cart_pendulum, lqr_vs_pole_placement, kalman_cart_pendulum,
                   lqg_cart_pendulum, sensor_selection (8.7); cruise_control (8.1);
                   bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
@@ -65,8 +72,8 @@ data/             extra datasets of your own (not committed)
 output/           generated figures and reference arrays (not committed)
 ```
 
-Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sparse`, `dds-decomp` and
-`dds-control` ← `dds-sysid`, `dds-core` ← `dds-control` ← `dds-mlc`, and `dds-core` ←
+Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sparse`, `dds-decomp`,
+`dds-dynamics` and `dds-control` ← `dds-sysid`, `dds-core` ← `dds-control` ← `dds-mlc`, and `dds-core` ←
 `dds-dynamics` ← `dds-spectral` (the spectral PDEs implement `Dynamics`); everything
 else depends only on `dds-core`; `dds` depends on all of them.
 
@@ -92,6 +99,9 @@ cargo run -p ch04-regression --bin line_fits         # -> output/ch04/*.png
 cargo run -p ch04-regression --bin aic_bic -- --trials 1000
 cargo run --release -p ch04-regression --bin compare_regression   # ~80 s: 600 fits of a degree-19 library
 cargo run --release -p ch04-regression --bin kfold_validation -- --sklearn   # the notebook's LASSO
+cargo run --release -p ch07-dynamics --bin dmd_cylinder   # -> output/ch07/*.png (needs DATA/VORTALL.mat)
+cargo run --release -p ch07-dynamics --bin sindy_lorenz
+cargo run --release -p ch07-dynamics --bin havok_lorenz   # ~45 s: SVD of a 100 × 49 900 Hankel matrix
 cargo run -p ch08-control --bin lqr_cart_pendulum     # -> output/ch08/*.png
 cargo run -p ch08-control --bin lqr_cart_pendulum -- --exact
 cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
@@ -161,6 +171,16 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
     standardizes by default, and only the standardized fit finds the book's quadratic
     model. Its "Thresholded" panel plots the unthresholded loadings (`Atot`, not
     `Atot2`).
+- **Ch 7 notebooks**: `CH07_SEC04_Koopman` and `CH07_SEC05_HAVOK_Lorenz` stop before
+  their figures: the Koopman notebook plots the analytic embedding but never fits it to
+  data, and the HAVOK notebook ends after the regression (`koopman_slow_manifold` adds
+  the EDMD fit; `havok_lorenz` the forcing, its statistics and the simulated model).
+  The HAVOK notebook differentiates every interior sample, while Code 7.3's MATLAB loop
+  stops one sample short; `havok` follows the notebook. With the setting Code 7.3
+  recommends (`Δt = 0.001`, 100 delays, rank 15), the fit needs singular values down to
+  `3·10⁻¹³ σ₁`. faer 0.24's QR and SVD drop Householder reflections that small and
+  return `σ₁₅` four times too large, which makes the fitted model unstable on long
+  records; `Svd::new_via_qr` keeps them and matches NumPy.
 - **ESC through a right-half-plane zero (Sec. 10.3, Fig. 10.21)**: with the
   compensator `50 (s − 4)/(s − 0.01)` as printed, the loop climbs instead of
   descending and overflows by `t ≈ 55`; it needs a minus sign to seek the minimum
@@ -204,6 +224,12 @@ convex objective). The elastic net matches scikit-learn's `ElasticNet` to roundi
 square-root LASSO agrees with cvxpy to 1e-5 and reaches a slightly lower objective.
 On the degree-19 library of Sec. 4.4, `pinv` agrees with NumPy's to 1e-6; that
 library's condition number limits the agreement.
+
+`py/ch07_dynamics_reference.py` reruns the Ch 7 notebooks and exports their Lorenz
+trajectories, so the Rust fits see the same data. DMD of the cylinder wake agrees with
+NumPy to 1e-14 in the eigenvalues and 4e-13 in the scaled modes `Φⱼ bⱼ`; SINDy
+reproduces the notebook's `Ξ`, sparsity pattern included, to 4e-15; HAVOK (Code 7.3)
+agrees to 2e-9, the precision of its smallest singular values.
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use

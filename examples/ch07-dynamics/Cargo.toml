@@ -1,0 +1,14 @@
+[package]
+name = "ch07-dynamics"
+description = "Chapter 7 (data-driven dynamical systems) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+
+[lints]
+workspace = true

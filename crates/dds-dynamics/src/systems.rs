@@ -215,3 +215,81 @@ mod tests {
         assert!((&a - &a_book).norm_l2() < 1e-14);
     }
 }
+
+/// The slow-manifold system of Sec. 7.4 (Eq. 7.72): `ẋ₁ = μ x₁`,
+/// `ẋ₂ = λ (x₂ − x₁²)`. For `λ < μ < 0` trajectories collapse quickly onto the
+/// attracting manifold `x₂ ≈ x₁²` and then slide slowly to the origin. With the
+/// extra observable `y₃ = x₁²` it has the exact linear Koopman embedding of
+/// [`SlowManifold::koopman_matrix`].
+#[derive(Clone, Copy, Debug)]
+pub struct SlowManifold {
+    /// Slow rate `μ`.
+    pub mu: f64,
+    /// Fast rate `λ`.
+    pub lambda: f64,
+}
+
+impl Default for SlowManifold {
+    /// The book's `μ = −0.05`, `λ = −1`.
+    fn default() -> Self {
+        Self {
+            mu: -0.05,
+            lambda: -1.0,
+        }
+    }
+}
+
+impl SlowManifold {
+    /// Koopman generator on `y = (x₁, x₂, x₁²)` (Eq. 7.73a):
+    /// `ẏ = [[μ, 0, 0], [0, λ, −λ], [0, 0, 2μ]] y`.
+    pub fn koopman_matrix(&self) -> Mat {
+        let (mu, lam) = (self.mu, self.lambda);
+        Mat::from_fn(3, 3, |i, j| match (i, j) {
+            (0, 0) => mu,
+            (1, 1) => lam,
+            (1, 2) => -lam,
+            (2, 2) => 2.0 * mu,
+            _ => 0.0,
+        })
+    }
+
+    /// Coefficient `b = λ / (λ − 2μ)` of the Koopman eigenfunction
+    /// `φ_λ = x₂ − b x₁²` (Eq. 7.74); trajectories follow the parabolas
+    /// `x₂ = b x₁² + c e^{λt}`.
+    pub fn eigenfunction_coefficient(&self) -> f64 {
+        self.lambda / (self.lambda - 2.0 * self.mu)
+    }
+}
+
+impl Dynamics for SlowManifold {
+    fn state_dim(&self) -> usize {
+        2
+    }
+    fn rhs(&self, _t: f64, x: &[f64], _u: &[f64], dx: &mut [f64]) {
+        dx[0] = self.mu * x[0];
+        dx[1] = self.lambda * (x[1] - x[0] * x[0]);
+    }
+}
+
+/// One step of the logistic map `x ↦ β x (1 − x)` (Eq. 7.76).
+pub fn logistic(beta: f64, x: f64) -> f64 {
+    beta * x * (1.0 - x)
+}
+
+#[cfg(test)]
+mod chapter7_tests {
+    use super::*;
+    use crate::rk4;
+
+    #[test]
+    fn slow_manifold_follows_its_eigenfunction() {
+        let sys = SlowManifold::default();
+        let traj = rk4(&sys, &[1.5, -1.0], 0.01, 2000);
+        let b = sys.eigenfunction_coefficient();
+        // φ_λ = x₂ − b x₁² decays like e^{λ t}.
+        let phi = |x: &[f64]| x[1] - b * x[0] * x[0];
+        let (p0, p1) = (phi(&traj.x[0]), phi(&traj.x[500]));
+        assert!((p1 / p0 - (sys.lambda * 5.0).exp()).abs() < 1e-9);
+        assert!((logistic(4.0, 0.5) - 1.0).abs() < 1e-15);
+    }
+}
