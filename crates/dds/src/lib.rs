@@ -10,7 +10,7 @@
 //! | `regression` | `dds-regression` | 4: curve fitting, optimizers, ridge/Huber, cross-validation, AIC/BIC |
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
-//! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, ERA |
+//! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, EDMD, HAVOK, ERA/OKID |
 //! | `mlc` | `dds-mlc` | 10: genetic algorithms, extremum-seeking control |
 //! | `plot` | `dds-plot` | figures |
 //!

@@ -1,6 +1,6 @@
 [package]
 name = "dds-sysid"
-description = "System identification: DMD, SINDy, ERA/OKID (Brunton & Kutz, Ch. 7 & 9)"
+description = "System identification: DMD, SINDy, EDMD, HAVOK, ERA/OKID (Brunton & Kutz, Ch. 7 & 9)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,7 @@ license.workspace = true
 dds-core.workspace = true
 dds-decomp.workspace = true
 dds-control.workspace = true
+dds-dynamics.workspace = true
 
 [dev-dependencies]
 approx.workspace = true
