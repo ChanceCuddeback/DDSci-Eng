@@ -1,0 +1,14 @@
+[package]
+name = "ch06-nn"
+description = "Chapter 6 (neural networks and deep learning) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+
+[lints]
+workspace = true

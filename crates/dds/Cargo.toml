@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [features]
-default = ["decomp", "spectral", "sparse", "regression", "classify", "dynamics", "control", "sysid", "mlc", "rom", "interp", "plot"]
+default = ["decomp", "spectral", "sparse", "regression", "classify", "dynamics", "control", "sysid", "mlc", "rom", "interp", "nn", "plot"]
 decomp = ["dep:dds-decomp"]
 spectral = ["dep:dds-spectral"]
 sparse = ["dep:dds-sparse"]
@@ -17,6 +17,7 @@ dynamics = ["dep:dds-dynamics"]
 control = ["dep:dds-control"]
 sysid = ["dep:dds-sysid"]
 mlc = ["dep:dds-mlc"]
+nn = ["dep:dds-nn"]
 rom = ["dep:dds-rom"]
 interp = ["dep:dds-interp"]
 plot = ["dep:dds-plot"]
@@ -32,6 +33,7 @@ dds-dynamics = { workspace = true, optional = true }
 dds-control = { workspace = true, optional = true }
 dds-sysid = { workspace = true, optional = true }
 dds-mlc = { workspace = true, optional = true }
+dds-nn = { workspace = true, optional = true }
 dds-rom = { workspace = true, optional = true }
 dds-interp = { workspace = true, optional = true }
 dds-plot = { workspace = true, optional = true }

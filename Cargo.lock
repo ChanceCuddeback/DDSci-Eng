@@ -1323,6 +1323,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch06-nn"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+]
+
+[[package]]
 name = "ch07-dynamics"
 version = "0.1.0"
 dependencies = [
@@ -2586,6 +2595,7 @@ dependencies = [
  "dds-dynamics",
  "dds-interp",
  "dds-mlc",
+ "dds-nn",
  "dds-plot",
  "dds-regression",
  "dds-rom",
@@ -2667,6 +2677,14 @@ dependencies = [
  "dds-control",
  "dds-core",
  "rand 0.10.5",
+]
+
+[[package]]
+name = "dds-nn"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-core",
 ]
 
 [[package]]

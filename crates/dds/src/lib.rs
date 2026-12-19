@@ -12,6 +12,7 @@
 //! | `dynamics` | `dds-dynamics` | ODEs, benchmark systems |
 //! | `control` | `dds-control` | 8: state space, LQR, Kalman, Riccati, Lyapunov, lsim |
 //! | `sysid` | `dds-sysid` | 7, 9: DMD, `SINDy`, EDMD, HAVOK, ERA/OKID |
+//! | `nn` | `dds-nn` | 6: dense/conv/pool layers, backpropagation, SGD/momentum/Adam |
 //! | `mlc` | `dds-mlc` | 10: genetic algorithms, extremum-seeking control |
 //! | `rom` | `dds-rom` | 11: POD, Galerkin reduced-order models, symmetry alignment |
 //! | `interp` | `dds-interp` | 12: gappy POD, sensor selection, DEIM / Q-DEIM |
@@ -38,6 +39,8 @@ pub use dds_dynamics as dynamics;
 pub use dds_interp as interp;
 #[cfg(feature = "mlc")]
 pub use dds_mlc as mlc;
+#[cfg(feature = "nn")]
+pub use dds_nn as nn;
 #[cfg(feature = "plot")]
 pub use dds_plot as plot;
 #[cfg(feature = "regression")]
