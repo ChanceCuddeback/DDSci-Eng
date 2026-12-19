@@ -1,0 +1,16 @@
+[package]
+name = "ch04-regression"
+description = "Chapter 4 (regression and model selection) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+
+[lints]
+workspace = true

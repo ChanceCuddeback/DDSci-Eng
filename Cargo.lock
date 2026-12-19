@@ -341,6 +341,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch04-regression"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+ "rand 0.10.5",
+ "rand_distr 0.6.0",
+]
+
+[[package]]
 name = "ch08-cartpole-app"
 version = "0.1.0"
 dependencies = [
@@ -605,6 +616,7 @@ dependencies = [
  "dds-dynamics",
  "dds-mlc",
  "dds-plot",
+ "dds-regression",
  "dds-sparse",
  "dds-spectral",
  "dds-sysid",
@@ -674,6 +686,16 @@ dependencies = [
  "dds-core",
  "plotters",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "dds-regression"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-core",
+ "rand 0.10.5",
+ "rand_distr 0.6.0",
 ]
 
 [[package]]

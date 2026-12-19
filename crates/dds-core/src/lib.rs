@@ -10,7 +10,8 @@
 //! * [`matlab`]: numeric arrays from MATLAB `.mat` files.
 //! * [`linalg`]: small helpers missing from faer (rank, norms, entry-wise max/min,
 //!   column/row ops).
-//! * [`stats`]: mean and median with `NumPy` semantics.
+//! * [`stats`]: mean, median, histograms and trapezoidal integration with `NumPy`
+//!   semantics.
 
 pub mod error;
 pub mod grid;

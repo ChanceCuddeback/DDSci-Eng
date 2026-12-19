@@ -1,4 +1,4 @@
-//! Summary statistics of samples, with `NumPy` semantics.
+//! Summary statistics, histograms and trapezoidal integration, with `NumPy` semantics.
 
 /// Arithmetic mean (`np.mean`); NaN for no values.
 pub fn mean(values: impl IntoIterator<Item = f64>) -> f64 {
@@ -24,6 +24,49 @@ pub fn median(values: impl IntoIterator<Item = f64>) -> f64 {
     }
 }
 
+/// Trapezoidal-rule integral of samples `y` at abscissae `x` (`np.trapezoid(y, x)`).
+///
+/// # Panics
+///
+/// If `x` and `y` have different lengths.
+pub fn trapezoid(y: &[f64], x: &[f64]) -> f64 {
+    assert_eq!(x.len(), y.len(), "x and y lengths differ");
+    x.windows(2)
+        .zip(y.windows(2))
+        .map(|(xw, yw)| (xw[1] - xw[0]) * (yw[0] + yw[1]) / 2.0)
+        .sum()
+}
+
+/// Counts of `values` in the bins between consecutive `edges` (`np.histogram(values,
+/// bins=edges)[0]`): bins are half-open `[e_k, e_{k+1})` except the last, which also
+/// includes its right edge. Values outside the edges are ignored.
+///
+/// # Panics
+///
+/// If fewer than two edges are given or they are not increasing.
+pub fn histogram(values: impl IntoIterator<Item = f64>, edges: &[f64]) -> Vec<f64> {
+    assert!(edges.len() >= 2, "need at least two edges");
+    assert!(
+        edges.windows(2).all(|w| w[0] < w[1]),
+        "edges must be increasing"
+    );
+    let nbins = edges.len() - 1;
+    let last = edges[nbins];
+    let mut counts = vec![0.0; nbins];
+    for v in values {
+        if v < edges[0] || v > last || v.is_nan() {
+            continue;
+        }
+        // First edge greater than v, minus one; v == last goes in the final bin.
+        let k = edges
+            .partition_point(|&e| e <= v)
+            .saturating_sub(1)
+            .min(nbins - 1);
+        counts[k] += 1.0;
+    }
+    counts
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +79,19 @@ mod tests {
         assert_relative_eq!(median([4.0, 1.0, 3.0, 2.0]), 2.5);
         assert!(mean(std::iter::empty()).is_nan());
         assert!(median(Vec::new()).is_nan());
+    }
+
+    #[test]
+    fn trapezoid_is_exact_for_lines() {
+        let x = [0.0, 0.5, 2.0];
+        let y: Vec<f64> = x.iter().map(|v| 3.0 * v + 1.0).collect();
+        assert_relative_eq!(trapezoid(&y, &x), 8.0);
+    }
+
+    #[test]
+    fn histogram_matches_numpy_edges() {
+        let edges = [0.0, 1.0, 2.0, 3.0];
+        let counts = histogram([0.0, 0.5, 1.0, 2.999, 3.0, 3.5, -0.1], &edges);
+        assert_eq!(counts, [2.0, 1.0, 2.0]);
     }
 }

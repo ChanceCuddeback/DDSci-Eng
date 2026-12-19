@@ -1,16 +1,17 @@
 [package]
 name = "dds"
-description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, sparsity, dynamics, control, system identification, plotting"
+description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, sparsity, regression and model selection, dynamics, control, system identification, plotting"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [features]
-default = ["decomp", "spectral", "sparse", "dynamics", "control", "sysid", "mlc", "plot"]
+default = ["decomp", "spectral", "sparse", "regression", "dynamics", "control", "sysid", "mlc", "plot"]
 decomp = ["dep:dds-decomp"]
 spectral = ["dep:dds-spectral"]
 sparse = ["dep:dds-sparse"]
+regression = ["dep:dds-regression"]
 dynamics = ["dep:dds-dynamics"]
 control = ["dep:dds-control"]
 sysid = ["dep:dds-sysid"]
@@ -22,6 +23,7 @@ dds-core.workspace = true
 dds-decomp = { workspace = true, optional = true }
 dds-spectral = { workspace = true, optional = true }
 dds-sparse = { workspace = true, optional = true }
+dds-regression = { workspace = true, optional = true }
 dds-dynamics = { workspace = true, optional = true }
 dds-control = { workspace = true, optional = true }
 dds-sysid = { workspace = true, optional = true }
