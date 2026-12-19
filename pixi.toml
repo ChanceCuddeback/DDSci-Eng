@@ -43,7 +43,7 @@ lint = { cmd = "cargo clippy --workspace --all-targets -- -D warnings", descript
 fmt = { cmd = "cargo fmt --all", description = "Format all Rust code" }
 fmt-check = { cmd = "cargo fmt --all --check", description = "Fail if any Rust code is unformatted" }
 doc = { cmd = "cargo doc --workspace --no-deps", env = { RUSTDOCFLAGS = "-D warnings" }, description = "Build API docs; warnings fail" }
-install-hooks = { cmd = "git config core.hooksPath .githooks", description = "Use the repo's git hooks (blocks direct pushes to main/dev)" }
+install-hooks = { cmd = "git config core.hooksPath .githooks", description = "Use the repo's git hooks (blocks direct pushes to main/dev and pushes of branches behind dev)" }
 ci = { depends-on = ["fmt-check", "lint", "test", "doc"], description = "Everything CI runs: format, clippy, tests, docs" }
 export-ref = { cmd = "python py/ch01_svd_reference.py && python py/ch08_control_reference.py && python py/ch08_freq_reference.py && python py/ch09_reference.py", description = "Export reference arrays from Python for the Rust comparison tests" }
 test-ref = { cmd = "cargo test --workspace -- --ignored --nocapture", depends-on = ["export-ref"], description = "Rust tests against the book data and Python reference arrays" }
