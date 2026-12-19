@@ -337,6 +337,19 @@ impl LinePlot {
                     .filter(|&(&x, &y)| self.keep(x, y))
                     .map(|(&x, &y)| (x, y));
             let anno = match s.style {
+                SeriesStyle::Line { width } if width > 1 => {
+                    // plotters widens a polyline with mitered joins, which spike far
+                    // past sharp turns (peaks of dense oscillating data); separate
+                    // two-point segments have no joins.
+                    let pts: Vec<(f64, f64)> = pts.collect();
+                    let style = color.stroke_width(width);
+                    chart
+                        .draw_series(
+                            pts.windows(2)
+                                .map(move |w| PathElement::new(vec![w[0], w[1]], style)),
+                        )
+                        .map_err(draw_err)?
+                }
                 SeriesStyle::Line { width } => chart
                     .draw_series(LineSeries::new(pts, color.stroke_width(width)))
                     .map_err(draw_err)?,

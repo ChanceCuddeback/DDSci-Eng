@@ -1312,6 +1312,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch07-dynamics"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+]
+
+[[package]]
 name = "ch08-cartpole-app"
 version = "0.1.0"
 dependencies = [
@@ -1366,6 +1375,15 @@ dependencies = [
  "dds-examples",
  "dds-rl",
  "rand 0.10.5",
+]
+
+[[package]]
+name = "ch11-rom"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
 ]
 
 [[package]]
@@ -2558,6 +2576,7 @@ dependencies = [
  "dds-mlc",
  "dds-plot",
  "dds-regression",
+ "dds-rom",
  "dds-sparse",
  "dds-spectral",
  "dds-sysid",
@@ -2659,6 +2678,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dds-rom"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-core",
+ "dds-dynamics",
+ "dds-spectral",
+]
+
+[[package]]
 name = "dds-sparse"
 version = "0.1.0"
 dependencies = [
@@ -2688,6 +2717,7 @@ dependencies = [
  "dds-control",
  "dds-core",
  "dds-decomp",
+ "dds-dynamics",
  "rand 0.10.5",
  "rand_distr 0.6.0",
 ]
