@@ -17,7 +17,8 @@ crates/
                   singular values faer's SVD loses below ~1e-12 σ₁ (used by HAVOK)
   dds-spectral/   Ch 2: Fourier series, 1-D/2-D FFT, PSD filtering, spectral derivatives,
                   spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets;
-                  DCT-II/III and DCT basis matrices (Ch 3)
+                  DCT-II/III and DCT basis matrices (Ch 3); linear/nonlinear Schrödinger
+                  solver (harmonic oscillator, NLS) with integrating-factor RK4 (Ch 11)
   dds-sparse/     Ch 3: basis pursuit (interior point) and denoising (LASSO homotopy) with
                   certified exact solutions, CoSaMP/OMP, LASSO + k-fold CV + debiasing,
                   L1 (robust) regression, sparse representation classification, robust PCA,
@@ -38,6 +39,10 @@ crates/
                   least squares, simulable models), EDMD, HAVOK; Ch 9: Hankel matrices,
                   snapshot shift pairs, ERA, OKID
   dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
+  dds-rom/        Ch 11 (1st ed.): POD of real or complex snapshots (energy/rank selection,
+                  projection, quadrature-weighted POD), POD-Galerkin ROMs of
+                  `u_t = L u + γ|u|²u` with the cubic term as an offline tensor,
+                  Gauss–Hermite functions, center-of-mass alignment of translating data
   dds-plot/       Figure grids of line plots (linear/log axes, bars), 3-D line/point plots, box plots
                   (matplotlib's quartiles, whiskers and fliers) and matrix images
                   (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
@@ -64,6 +69,9 @@ examples/
   ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
   ch09-balanced/  gramian_ellipses, balanced_truncation, era_okid, okid_impulse
   ch10-data-driven-control/  ga_pid (10.2); esc_static, esc_rhp_zero (10.3)
+  ch11-rom/       fourier_gaussian (11.1); harmonic_oscillator (11.2); soliton_rom (11.3);
+                  translation, spiral (11.5). 1st-edition Ch 11; `ch11-rl` is the 2nd
+                  edition's reinforcement-learning chapter
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -74,7 +82,7 @@ output/           generated figures and reference arrays (not committed)
 
 Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sparse`, `dds-decomp`,
 `dds-dynamics` and `dds-control` ← `dds-sysid`, `dds-core` ← `dds-control` ← `dds-mlc`, and `dds-core` ←
-`dds-dynamics` ← `dds-spectral` (the spectral PDEs implement `Dynamics`); everything
+`dds-dynamics` ← `dds-spectral` (the spectral PDEs implement `Dynamics`) ← `dds-rom`; everything
 else depends only on `dds-core`; `dds` depends on all of them.
 
 ## Setup
@@ -113,6 +121,9 @@ cargo run -p ch09-balanced --bin era_okid             # Figs 9.6–9.7
 cargo run -p ch10-data-driven-control --bin ga_pid       # Figs 10.11–10.15 -> output/ch10/*.png
 cargo run -p ch10-data-driven-control --bin esc_static   # Figs 10.18–10.19
 cargo run -p ch10-data-driven-control --bin esc_rhp_zero # Fig 10.21
+cargo run -p ch11-rom --bin harmonic_oscillator   # Figs 11.2–11.3 -> output/ch11/*.png
+cargo run -p ch11-rom --bin soliton_rom           # Figs 11.4–11.5 + NLS POD-Galerkin ROMs
+cargo run -p ch11-rom --bin spiral                # Figs 11.9–11.13
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
@@ -190,6 +201,25 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
 - **Code 10.1** is cut off in the PDF after the `lsim` line; the cost is the LQR
   cost stated in the text, `J = ∫ Q (1 − y)² + R u² dt` (rectangle rule).
 
+- **Ch 11 notebooks (1st edition)**: `CH11_SEC02_1_HarmonicOscillator` writes the
+  third Hermite polynomial as `4x²` instead of `4x² − 2`, so its "Gauss–Hermite mode 3"
+  is not an eigenfunction (overlap 0.58 with the ground state instead of 0;
+  `py/ch11_rom_reference.py` prints it). It also samples `np.arange(0, 20, .2)`,
+  100 snapshots, where the book has 101 (`0:0.2:20`). `CH11_SEC01_1_Fig11p1` keeps
+  wavenumbers `−(j+1) … j` (one more negative than positive, so the reconstruction is
+  complex) and labels `2j` kept modes as `2(j+1)+1`; its first point, labeled "3
+  modes", has no modes at all (the error equals `‖u‖`). `fourier_gaussian` truncates
+  symmetrically.
+- **Eq. 11.70 (Simpson-weighted POD)** multiplies the snapshots by the weights
+  `1 4 2 4 … 4 1`. That makes `X W² X*`, not the quadrature `X W X*` of the
+  correlation `R` (Eq. 11.57); `Pod::weighted` uses `√w`. On the `N = 2` soliton the
+  Simpson-weighted modes do not reduce the ROM error (25.5% vs 25.4% mean for `r = 2`).
+- **Sec. 11.3**: the two-mode equations (Eqs. 11.43–11.44) treat the POD modes as real
+  (`|ψ₁|²ψ₂²`, normalization by `⟨ψ_j, ψ_j⟩`); POD modes of the complex NLS data are
+  complex. `GalerkinRom` projects with `Ψ*`, which reduces to the book's equations
+  for real orthonormal modes. Even so, the `r = 2` ROM drifts in phase as the book
+  says: 44% relative error at `t = 2π` (`r = 4`: 3.5%).
+
 ## Comparing against the Python reference
 
 ```sh
@@ -230,6 +260,13 @@ trajectories, so the Rust fits see the same data. DMD of the cylinder wake agree
 NumPy to 1e-14 in the eigenvalues and 4e-13 in the scaled modes `Φⱼ bⱼ`; SINDy
 reproduces the notebook's `Ξ`, sparsity pattern included, to 4e-15; HAVOK (Code 7.3)
 agrees to 2e-9, the precision of its smallest singular values.
+
+`py/ch11_rom_reference.py` re-runs the Ch 11 notebooks with `odeint` at
+rtol = atol = 1e-10 (and the book's 101 harmonic-oscillator snapshots), and adds a
+NumPy POD-Galerkin ROM of the `N = 2` soliton. The Schrödinger solutions (integrating-factor
+RK4 at Δt = 5e-4) agree to 1.5e-8 or better and their singular values to 1e-9; the
+`r = 2` ROM prediction agrees to 2e-9; Fig. 11.1 errors, Gauss–Hermite functions and
+the translation and spiral singular values agree to rounding (1e-11 or better).
 
 The notebooks follow the 2019 first edition; section numbers may differ from
 the second edition. They convert images with `np.mean(A, -1)`; use

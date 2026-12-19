@@ -1378,6 +1378,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch11-rom"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dds",
+ "dds-examples",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2555,6 +2564,7 @@ dependencies = [
  "dds-mlc",
  "dds-plot",
  "dds-regression",
+ "dds-rom",
  "dds-sparse",
  "dds-spectral",
  "dds-sysid",
@@ -2644,6 +2654,16 @@ dependencies = [
  "dds-core",
  "dds-dynamics",
  "rand 0.10.5",
+]
+
+[[package]]
+name = "dds-rom"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "dds-core",
+ "dds-dynamics",
+ "dds-spectral",
 ]
 
 [[package]]

@@ -1,0 +1,14 @@
+[package]
+name = "ch11-rom"
+description = "Chapter 11 (1st edition: reduced-order models) examples"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+dds.workspace = true
+dds-examples = { path = "../common" }
+anyhow.workspace = true
+
+[lints]
+workspace = true

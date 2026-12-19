@@ -1,6 +1,6 @@
 [package]
 name = "dds-spectral"
-description = "Fourier and wavelet analysis for data-driven science: FFT, PSD, spectral derivatives and PDEs, spectrograms, Haar wavelets (Brunton & Kutz, Ch. 2)"
+description = "Fourier and wavelet analysis for data-driven science: FFT, PSD, spectral derivatives and PDEs (incl. Schrödinger/NLS), spectrograms, Haar wavelets (Brunton & Kutz, Ch. 2, 11)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
