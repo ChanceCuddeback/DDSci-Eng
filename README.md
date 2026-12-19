@@ -15,8 +15,10 @@ crates/
   dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum
   dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
                   Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
-                  (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm
-  dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs (DMD/SINDy/ERA to come)
+                  (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm;
+                  Ch 9: discrete models + dlyap, Hankel singular values, balanced
+                  truncation, balanced POD
+  dds-sysid/      Ch 7, 9: Hankel matrices, snapshot shift pairs, ERA, OKID (DMD/SINDy to come)
   dds-plot/       Figure grids of line plots (linear/log axes) and matrix images (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
@@ -26,6 +28,7 @@ examples/
                   bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
                   lqg_robustness (8.8)
   ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
+  ch09-balanced/  gramian_ellipses, balanced_truncation, era_okid, okid_impulse
 reference/
   databook_python/  git submodule: the book's Python notebooks and DATA/
 py/               Python scripts that export reference arrays (.npy) for comparison tests
@@ -34,8 +37,8 @@ data/             extra datasets of your own (not committed)
 output/           generated figures and reference arrays (not committed)
 ```
 
-Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sysid`; everything else
-depends only on `dds-core`; `dds` depends on all of them.
+Dependency direction: `dds-core` ← `dds-decomp`, `dds-control` ← `dds-sysid`;
+everything else depends only on `dds-core`; `dds` depends on all of them.
 
 ## Setup
 
@@ -57,6 +60,8 @@ cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
 cargo run -p ch08-control --bin bode_spring_mass      # Figs 8.23–8.25, ss2tf/tf2ss
 cargo run -p ch08-control --bin lqg_robustness        # Doyle 1978: LQR vs LQG margins
 cargo run -p ch08-cartpole-app --release          # interactive cart-pendulum (egui)
+cargo run -p ch09-balanced --bin balanced_truncation  # Figs 9.3–9.4 -> output/ch09/*.png
+cargo run -p ch09-balanced --bin era_okid             # Figs 9.6–9.7
 ```
 
 Examples read the book's data from the submodule (`dds_examples::data_path`).
@@ -71,6 +76,19 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
   examples use the book's model by default (pass `--exact` to switch). The exception
   is `lqg_cart_pendulum`: LQG designed on the book's model is unstable on the real
   plant (closed-loop eigenvalue ≈ +4.0), so it uses the exact model unless `--book`.
+- **OKID in the Python notebook (`CH09_SEC03_ERA_OKID`)** sums Eq. 9.55 only to
+  `k − 1` (`for i in range(k-1)`), dropping one term per Markov parameter. On the
+  book's test system it recovers the impulse response with about 48% error, and more
+  data does not help; with the sum to `k` (as in the book's equation and MATLAB code)
+  the error is 1%. `py/ch09_reference.py` prints both.
+- **`control.balred` is continuous-time only** (python-control 0.10 hard-codes
+  `dico = 'C'`). The Ch 9 notebook applies it to the discrete test system, which
+  then keeps the 45 poles with Re z > 0 as "unstable" and returns an order-45 model
+  instead of the order-10 balanced truncation of Fig. 9.4. `dds-control`'s `balred`
+  is checked against SLICOT's AB09AD called with `dico = 'D'` instead.
+- **Fig. 9.3** says the first 10 Hankel singular values hold 92.9% of the energy;
+  for the system in `DATA/testSys_ABCD.mat` it is 92.2% (confirmed independently
+  with SciPy), so the book's figure presumably came from a different `drss` draw.
 
 ## Comparing against the Python reference
 

@@ -15,7 +15,7 @@ use dds_core::{C64, Mat, Result};
 /// Complex dense matrix.
 type CMat = faer::Mat<C64>;
 
-use crate::{StateSpace, TransferFunction};
+use crate::{Discrete, StateSpace, TransferFunction};
 
 /// Bisection / golden-section iterations when refining a grid estimate; enough
 /// to reach round-off on any grid of practical spacing.
@@ -47,16 +47,28 @@ impl<F: Fn(C64) -> C64> SisoResponse for F {
 impl StateSpace {
     /// Transfer matrix `C (sI − A)⁻¹ B + D` at one complex point (`p × q`).
     pub fn eval(&self, s: C64) -> CMat {
-        let n = self.n_states();
-        let complex =
-            |m: &Mat| CMat::from_fn(m.nrows(), m.ncols(), |i, j| C64::new(m[(i, j)], 0.0));
-        let si_a = CMat::from_fn(n, n, |i, j| {
-            let diag = if i == j { s } else { C64::new(0.0, 0.0) };
-            diag - C64::new(self.a[(i, j)], 0.0)
-        });
-        let x = si_a.partial_piv_lu().solve(complex(&self.b));
-        complex(&self.c) * x + complex(&self.d)
+        transfer_matrix(&self.a, &self.b, &self.c, &self.d, s)
     }
+}
+
+impl Discrete {
+    /// Transfer matrix `C (zI − A)⁻¹ B + D` at one complex point (`p × q`);
+    /// the frequency response at `ω` is `eval(e^{iω dt})`.
+    pub fn eval(&self, z: C64) -> CMat {
+        transfer_matrix(&self.a, &self.b, &self.c, &self.d, z)
+    }
+}
+
+/// `C (sI − A)⁻¹ B + D` by one complex LU solve.
+fn transfer_matrix(a: &Mat, b: &Mat, c: &Mat, d: &Mat, s: C64) -> CMat {
+    let n = a.nrows();
+    let complex = |m: &Mat| CMat::from_fn(m.nrows(), m.ncols(), |i, j| C64::new(m[(i, j)], 0.0));
+    let si_a = CMat::from_fn(n, n, |i, j| {
+        let diag = if i == j { s } else { C64::new(0.0, 0.0) };
+        diag - C64::new(a[(i, j)], 0.0)
+    });
+    let x = si_a.partial_piv_lu().solve(complex(b));
+    complex(c) * x + complex(d)
 }
 
 /// Bode data on a frequency grid.
@@ -212,16 +224,22 @@ pub fn peak_gain(g: &impl SisoResponse, omega: &[f64]) -> Crossing {
 /// H∞ norm `‖G‖∞ = sup_ω σ_max(G(iω))` of a (possibly MIMO) model (Eq. 8.82),
 /// like MATLAB's `norm(sys, Inf)`. Returns `+∞` when `A` is not stable.
 ///
-/// Uses the Hamiltonian bisection of Boyd, Balakrishnan & Kabamba (1989): `γ` is
-/// a singular value of some `G(iω)` exactly when
+/// Uses the two-step algorithm of Boyd & Balakrishnan (1990) and Bruinsma &
+/// Steinbuch (1990). `γ` is a singular value of some `G(iω)` exactly when
 ///
 /// ```text
 /// H(γ) = [ A + B R⁻¹DᵀC        B R⁻¹ Bᵀ       ]     R = γ²I − DᵀD
 ///        [ −Cᵀ(I + D R⁻¹Dᵀ)C   −(A + B R⁻¹DᵀC)ᵀ ]
 /// ```
 ///
-/// has the eigenvalue `iω`, so `γ < ‖G‖∞` iff `H(γ)` has an imaginary
-/// eigenvalue. The bisection stops at a relative width of `1e-10`.
+/// has the eigenvalue `iω`. Starting from a lower bound `γ_lb` (the largest
+/// `σ_max` on a grid), each step computes the imaginary eigenvalues of
+/// `H((1 + 10⁻⁹) γ_lb)` and evaluates `σ_max` at the midpoints between them,
+/// which raises `γ_lb`; when no imaginary eigenvalues remain, `γ_lb` is within
+/// `10⁻⁹` of the norm. The returned value is always an attained `σ_max(G(iω))`,
+/// so round-off in the eigenvalues (which grows with `‖B‖‖C‖ / ‖G‖∞`, e.g. for
+/// the error of a very accurate reduced model) can cost extra iterations but
+/// never overestimates the norm.
 ///
 /// # Errors
 ///
@@ -232,42 +250,59 @@ pub fn hinf_norm(sys: &StateSpace) -> Result<f64> {
     if poles.iter().any(|p| p.re >= 0.0) {
         return Ok(f64::INFINITY);
     }
-    let sigma_max =
-        |m: CMat| -> Result<f64> { Ok(m.singular_values()?.into_iter().fold(0.0, f64::max)) };
-    // Lower bound: the largest singular value seen at DC, ω = ∞ (D) and on a
-    // log grid spanning the pole magnitudes.
+    let sigma_at = |w: f64| -> Result<f64> {
+        Ok(sys
+            .eval(C64::new(0.0, w))
+            .singular_values()?
+            .into_iter()
+            .fold(0.0, f64::max))
+    };
+    // Initial lower bound: ω = ∞ (D), DC, and a log grid spanning the poles.
     let mags: Vec<f64> = poles.iter().map(|p| p.norm().max(1e-6)).collect();
     let lo_w = mags.iter().copied().fold(f64::INFINITY, f64::min) / 100.0;
     let hi_w = mags.iter().copied().fold(0.0, f64::max) * 100.0;
     let d = CMat::from_fn(sys.d.nrows(), sys.d.ncols(), |i, j| {
         C64::new(sys.d[(i, j)], 0.0)
     });
-    let mut lo = sigma_max(d)?.max(sigma_max(sys.eval(C64::new(0.0, 0.0)))?);
-    for w in logspace(lo_w.log10(), hi_w.log10(), 400) {
-        lo = lo.max(sigma_max(sys.eval(C64::new(0.0, w)))?);
-    }
-    if lo == 0.0 {
-        return Ok(0.0);
-    }
-    let mut hi = 2.0 * lo;
-    while has_imaginary_eigenvalue(sys, hi)? {
-        lo = hi;
-        hi *= 2.0;
-    }
-    while hi - lo > 1e-10 * lo {
-        let mid = 0.5 * (lo + hi);
-        if has_imaginary_eigenvalue(sys, mid)? {
-            lo = mid;
-        } else {
-            hi = mid;
+    let mut lb = d.singular_values()?.into_iter().fold(0.0, f64::max);
+    let mut best_w = f64::INFINITY;
+    for w in std::iter::once(0.0).chain(logspace(lo_w.log10(), hi_w.log10(), 400)) {
+        let s = sigma_at(w)?;
+        if s > lb {
+            (lb, best_w) = (s, w);
         }
     }
-    Ok(0.5 * (lo + hi))
+    if lb == 0.0 {
+        return Ok(0.0);
+    }
+    for _ in 0..50 {
+        let mut omegas = imaginary_axis_frequencies(sys, lb * (1.0 + 1e-9))?;
+        if omegas.is_empty() {
+            break;
+        }
+        omegas.push(best_w.min(hi_w * 1e3));
+        omegas.sort_by(f64::total_cmp);
+        let mut improved = false;
+        for w in omegas
+            .windows(2)
+            .map(|p| 0.5 * (p[0] + p[1]))
+            .chain(omegas.iter().copied())
+        {
+            let s = sigma_at(w)?;
+            if s > lb * (1.0 + 1e-12) {
+                (lb, best_w, improved) = (s, w, true);
+            }
+        }
+        if !improved {
+            break; // only spurious (round-off) imaginary eigenvalues remain
+        }
+    }
+    Ok(lb)
 }
 
-/// Does the Hamiltonian `H(γ)` of [`hinf_norm`] have an eigenvalue on the
-/// imaginary axis? Requires `γ > σ_max(D)`.
-fn has_imaginary_eigenvalue(sys: &StateSpace, gamma: f64) -> Result<bool> {
+/// Frequencies `ω ≥ 0` where the Hamiltonian `H(γ)` of [`hinf_norm`] has an
+/// eigenvalue `iω` (to round-off). Requires `γ > σ_max(D)`.
+fn imaginary_axis_frequencies(sys: &StateSpace, gamma: f64) -> Result<Vec<f64>> {
     let (n, q, p) = (sys.n_states(), sys.n_inputs(), sys.n_outputs());
     let (a, b, c, d) = (&sys.a, &sys.b, &sys.c, &sys.d);
     let r = Mat::identity(q, q) * faer::Scale(gamma * gamma) - d.transpose() * d;
@@ -281,9 +316,12 @@ fn has_imaginary_eigenvalue(sys: &StateSpace, gamma: f64) -> Result<bool> {
         (false, true) => h[(i - n, j)],
         (false, false) => -a_h[(j - n, i - n)],
     });
+    let scale = ham.norm_l2();
     Ok(eigenvalues(ham.as_ref())?
         .iter()
-        .any(|l| l.re.abs() <= 1e-8 * (1.0 + l.norm())))
+        .filter(|l| l.im >= 0.0 && l.re.abs() <= 1e-8 * scale.max(1.0))
+        .map(|l| l.im)
+        .collect())
 }
 
 /// Wrap an angle in degrees to `(−180°, 180°]`.
