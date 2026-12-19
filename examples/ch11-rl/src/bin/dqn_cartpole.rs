@@ -1,4 +1,4 @@
-//! Section 11.4: deep Q-learning (DQN) on the cart-pole.
+//! Deep Q-learning (DQN) on the cart-pole (2nd ed., Ch. 11).
 //!
 //! A two-hidden-layer network approximates `Q(s, a)` for the two push directions.
 //! Training follows Mnih et al. (2015): ε-greedy exploration, experience replay,

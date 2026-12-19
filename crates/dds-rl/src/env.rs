@@ -46,3 +46,15 @@ pub trait DiscreteActions: Environment<Action = usize> {
     /// Number of actions.
     fn num_actions(&self) -> usize;
 }
+
+/// An environment with a finite state set `0..num_states()`, for tabular methods.
+///
+/// The observation vector may carry the same information in another form (e.g.
+/// grid coordinates for function approximation); tabular learners use
+/// [`state`](Self::state) instead.
+pub trait DiscreteStates: Environment {
+    /// Number of states.
+    fn num_states(&self) -> usize;
+    /// Index of the current state (valid after [`Environment::reset`]).
+    fn state(&self) -> usize;
+}
