@@ -2,15 +2,30 @@
 //!
 //! * [`hankel`]: block-Hankel matrices for delay embedding, HAVOK and ERA.
 //! * [`shift_pair`]: split snapshots into `X = [x₀ … x_{m−1}]` and `X' = [x₁ … x_m]`.
+//! * [`dmd`](mod@dmd): exact dynamic mode decomposition ([`dmd()`]) (Sec. 7.2).
+//! * [`sindy`]: sparse identification of nonlinear dynamics: polynomial libraries,
+//!   sequentially thresholded least squares ([`stlsq`]) and the identified model
+//!   ([`Sindy`]), which can be integrated like any other system (Sec. 7.3).
+//! * [`koopman`]: extended DMD ([`edmd`]), a finite-dimensional Koopman fit on a
+//!   dictionary of observables (Secs 7.4–7.5).
+//! * [`havok`](mod@havok): the Hankel alternative view of Koopman ([`havok()`]), a
+//!   linear model on delay coordinates forced by the last one (Sec. 7.5).
 //! * [`era`](mod@era): the eigensystem realization algorithm ([`era()`]) and
 //!   observer/Kalman filter identification ([`okid`]) (Sec. 9.3).
 //!
-//! Planned: exact DMD (modes, eigenvalues, amplitudes), DMD with control, `SINDy`
-//! (sequentially thresholded least squares + polynomial library), HAVOK.
+//! Planned: DMD with control.
 
+pub mod dmd;
 pub mod era;
+pub mod havok;
+pub mod koopman;
+pub mod sindy;
 
+pub use dmd::{CMat, Dmd, dmd};
 pub use era::{Era, era, okid};
+pub use havok::{Havok, central_difference4, havok};
+pub use koopman::{Edmd, edmd};
+pub use sindy::{Sindy, monomial_exponents, polynomial_library, stlsq, term_names};
 
 use dds_core::{Mat, MatRef};
 

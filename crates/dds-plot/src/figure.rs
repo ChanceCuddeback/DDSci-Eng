@@ -3,7 +3,7 @@ use std::path::Path;
 use plotters::coord::Shift;
 use plotters::prelude::*;
 
-use crate::{ImagePlot, LinePlot, Result, draw_err};
+use crate::{BoxPlot, ImagePlot, LinePlot, Plot3d, Result, draw_err};
 
 /// One cell of a [`Figure`].
 #[derive(Clone, Debug)]
@@ -12,6 +12,10 @@ pub enum Panel {
     Line(LinePlot),
     /// A matrix rendered as an image.
     Image(ImagePlot),
+    /// Box-and-whisker plots.
+    Box(BoxPlot),
+    /// A 3-D line/scatter plot.
+    Plot3d(Plot3d),
     /// A blank cell, to skip a grid position.
     Empty,
 }
@@ -19,6 +23,18 @@ pub enum Panel {
 impl From<LinePlot> for Panel {
     fn from(p: LinePlot) -> Self {
         Self::Line(p)
+    }
+}
+
+impl From<BoxPlot> for Panel {
+    fn from(p: BoxPlot) -> Self {
+        Self::Box(p)
+    }
+}
+
+impl From<Plot3d> for Panel {
+    fn from(p: Plot3d) -> Self {
+        Self::Plot3d(p)
     }
 }
 
@@ -123,6 +139,8 @@ impl Figure {
             match panel {
                 Panel::Line(p) => p.draw(area)?,
                 Panel::Image(p) => p.draw(area)?,
+                Panel::Box(p) => p.draw(area)?,
+                Panel::Plot3d(p) => p.draw(area)?,
                 Panel::Empty => {}
             }
         }

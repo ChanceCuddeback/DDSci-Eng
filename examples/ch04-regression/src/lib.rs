@@ -32,3 +32,62 @@ pub fn randn(n: usize, rng: &mut StdRng) -> Vec<f64> {
         .map(|_| rng.sample::<f64, _>(StandardNormal))
         .collect()
 }
+
+/// `rows × cols` matrix of uniform samples on `[0, 1)` (`np.random.rand`).
+pub fn rand_mat(rows: usize, cols: usize, rng: &mut StdRng) -> dds::Mat {
+    dds::Mat::from_fn(rows, cols, |_, _| rng.random::<f64>())
+}
+
+/// Bin centers and counts of an equal-width histogram over the data range
+/// (`plt.hist(values, bins)`).
+///
+/// # Panics
+///
+/// If `bins` is zero.
+pub fn histogram_bars(values: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
+    assert!(bins > 0, "need at least one bin");
+    let (lo, hi) = values
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| {
+            (a.min(v), b.max(v))
+        });
+    let (lo, hi) = if hi > lo {
+        (lo, hi)
+    } else {
+        (lo - 0.5, lo + 0.5)
+    };
+    let edges = dds::core::grid::linspace(lo, hi, bins + 1);
+    let counts = dds::core::stats::histogram(values.iter().copied(), &edges);
+    let centers = edges.windows(2).map(|w| 0.5 * (w[0] + w[1])).collect();
+    (centers, counts)
+}
+
+/// `‖a − b‖₂ / ‖a‖₂`, the error measure of Sections 4.4–4.6.
+///
+/// # Panics
+///
+/// If the lengths differ.
+pub fn rel_error(truth: &[f64], approx: &[f64]) -> f64 {
+    assert_eq!(truth.len(), approx.len(), "lengths differ");
+    let num: f64 = truth.iter().zip(approx).map(|(t, a)| (t - a).powi(2)).sum();
+    let den: f64 = truth.iter().map(|t| t * t).sum();
+    (num / den).sqrt()
+}
+
+/// Least-squares coefficients `Φ⁺ f` by the pseudoinverse (MATLAB's `pinv`).
+///
+/// # Panics
+///
+/// If the SVD fails or the shapes disagree.
+pub fn pinv_fit(phi: dds::MatRef<'_>, f: &[f64]) -> Vec<f64> {
+    let fm = dds::Mat::from_fn(f.len(), 1, |i, _| f[i]);
+    let coef = dds::core::linalg::pinv(phi).expect("SVD converges") * fm;
+    coef.col(0).iter().copied().collect()
+}
+
+/// `Φ c` as a vector.
+pub fn apply(phi: dds::MatRef<'_>, c: &[f64]) -> Vec<f64> {
+    (0..phi.nrows())
+        .map(|i| (0..phi.ncols()).map(|j| phi[(i, j)] * c[j]).sum())
+        .collect()
+}

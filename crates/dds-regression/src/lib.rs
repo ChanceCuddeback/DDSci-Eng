@@ -8,8 +8,8 @@
 //! | [`cv`] | 4.6 | k-fold splits, row selection |
 //! | [`info`] | 4.7 | KL divergence, AIC/BIC, autoregressive fits |
 //!
-//! The LASSO lives in `dds-sparse` (Chapter 3); the elastic net of Section 4.4 will
-//! extend it there.
+//! The LASSO, the elastic net (Section 4.4) and the square-root LASSO (Section 4.3)
+//! live in `dds-sparse`, with the other L1 solvers.
 
 pub mod curve_fit;
 pub mod cv;

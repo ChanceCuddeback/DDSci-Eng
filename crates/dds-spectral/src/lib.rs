@@ -11,6 +11,7 @@
 //! | [`derivative`] | 2.2 | spectral derivatives, [`SpectralGrid`], finite differences |
 //! | [`filter`] | 2.2, 2.6 | PSD denoising, FFT image compression, low-pass filter |
 //! | [`pde`] | 2.3 | heat, advection and Burgers' equations, solved spectrally |
+//! | [`schrodinger`] | 11.2, 11.3 | linear and nonlinear Schrödinger equations (harmonic oscillator, NLS) |
 //! | [`stft`] | 2.4 | Hann window, spectrogram |
 //! | [`wavelet`] | 2.5, 2.6 | Haar and Mexican hat wavelets, 2-D Haar transform, compression |
 
@@ -19,6 +20,7 @@ pub mod derivative;
 pub mod fft;
 pub mod filter;
 pub mod pde;
+pub mod schrodinger;
 pub mod series;
 pub mod stft;
 pub mod wavelet;
@@ -35,6 +37,7 @@ pub use filter::{
 };
 pub use num_complex::Complex64;
 pub use pde::{Advection, Burgers, Heat};
+pub use schrodinger::Schrodinger;
 pub use series::FourierSeries;
 pub use stft::{Spectrogram, hann, spectrogram};
 pub use wavelet::{
