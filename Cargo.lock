@@ -1364,6 +1364,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ch08-pole-zero-app"
+version = "0.1.0"
+dependencies = [
+ "dds",
+ "eframe",
+ "egui",
+ "egui_plot",
+]
+
+[[package]]
 name = "ch09-balanced"
 version = "0.1.0"
 dependencies = [
