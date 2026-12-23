@@ -18,12 +18,12 @@
 //! library has 1 to 10 terms.
 
 use ch04_regression::{apply, figure_path, pinv_fit, randn, rel_error, rng};
-use dds::Mat;
-use dds::core::grid::linspace;
-use dds::core::linalg::backslash;
-use dds::plot::{BoxPlot, Figure, LinePlot, Series};
-use dds::regression::{HuberOptions, LbfgsOptions, huber, ridge, vandermonde};
-use dds::sparse::{LassoOptions, elastic_net};
+use skeg_lab::Mat;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::core::linalg::backslash;
+use skeg_lab::plot::{BoxPlot, Figure, LinePlot, Series};
+use skeg_lab::regression::{HuberOptions, LbfgsOptions, huber, ridge, vandermonde};
+use skeg_lab::sparse::{LassoOptions, elastic_net};
 
 fn main() -> anyhow::Result<()> {
     let (n, m) = (100, 20);
@@ -117,7 +117,7 @@ fn main() -> anyhow::Result<()> {
     for (name, e) in names.iter().zip(&errors) {
         println!(
             "  {name:<18} {:.4}",
-            dds::core::stats::median(e.iter().copied())
+            skeg_lab::core::stats::median(e.iter().copied())
         );
     }
 

@@ -10,9 +10,9 @@
 //!
 //! Run: `cargo run --release -p ch11-rl --bin gridworld_dp`
 
-use dds::plot::{Figure, LinePlot, Series};
-use dds_rl::gridworld::ARROWS;
-use dds_rl::{Cell, GridWorld, policy_iteration, value_iteration};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab_rl::gridworld::ARROWS;
+use skeg_lab_rl::{Cell, GridWorld, policy_iteration, value_iteration};
 
 fn main() -> anyhow::Result<()> {
     let world = GridWorld::russell_norvig();
@@ -68,7 +68,7 @@ fn main() -> anyhow::Result<()> {
         plot = plot.series(Series::line(&k, &d).label(format!("γ = {gamma}")));
     }
 
-    let path = dds_examples::output_path("ch11", "gridworld_value_iteration.png");
+    let path = skeg_lab_examples::output_path("ch11", "gridworld_value_iteration.png");
     Figure::new(1, 1)
         .panel_size(700, 450)
         .panel(plot)

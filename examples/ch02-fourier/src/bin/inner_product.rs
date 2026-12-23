@@ -7,9 +7,9 @@
 //! Run: `cargo run -p ch02-fourier --bin inner_product`
 
 use ch02_fourier::{figure_path, inner_product_fine_grid, inner_product_samples};
-use dds::core::interp::{CubicSpline, SplineBoundary};
-use dds::plot::plotters::style::BLACK;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::core::interp::{CubicSpline, SplineBoundary};
+use skeg_lab::plot::plotters::style::BLACK;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 fn main() -> anyhow::Result<()> {
     let (x, f, g) = inner_product_samples();

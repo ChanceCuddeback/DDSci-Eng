@@ -2,16 +2,16 @@
 //!
 //! Solves the discounted HJB equation for the double integrator `ẍ = u` with cost
 //! `x² + ẋ² + u²` on a grid (value iteration on the Bellman equation, see
-//! `dds_rl::hjb`) and compares it with the closed form: `V(x) = xᵀSx` and
+//! `skeg_lab_rl::hjb`) and compares it with the closed form: `V(x) = xᵀSx` and
 //! `u = −Kx` from the Riccati equation for `A − (ρ/2)I`.
 //!
 //! Run: `cargo run --release -p ch11-rl --bin hjb_lqr`
 
-use dds::Mat;
-use dds::control::lqr;
-use dds::dynamics::Dynamics;
-use dds::plot::{Figure, LinePlot, Series};
-use dds_rl::{Axis, Grid2, HjbConfig, HjbSolution, solve_hjb};
+use skeg_lab::Mat;
+use skeg_lab::control::lqr;
+use skeg_lab::dynamics::Dynamics;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab_rl::{Axis, Grid2, HjbConfig, HjbSolution, solve_hjb};
 
 const RHO: f64 = 0.5;
 const U_MAX: f64 = 8.0;
@@ -139,7 +139,7 @@ fn main() -> anyhow::Result<()> {
                     .label("HJB on grid"),
             )
     };
-    let path = dds_examples::output_path("ch11", "hjb_vs_lqr.png");
+    let path = skeg_lab_examples::output_path("ch11", "hjb_vs_lqr.png");
     Figure::new(2, 2)
         .panel_size(520, 380)
         .panel(panel("Value V(x, 0)", "cost-to-go", true, &v_hjb, &v_lqr))

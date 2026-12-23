@@ -1,0 +1,42 @@
+[package]
+name = "skeg-lab"
+description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, sparsity, regression and model selection, clustering and classification, dynamics, control, system identification, reduced-order models, interpolation for parametric ROMs, plotting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["decomp", "spectral", "sparse", "regression", "classify", "dynamics", "control", "sysid", "mlc", "rom", "interp", "nn", "plot"]
+decomp = ["dep:skeg-lab-decomp"]
+spectral = ["dep:skeg-lab-spectral"]
+sparse = ["dep:skeg-lab-sparse"]
+regression = ["dep:skeg-lab-regression"]
+classify = ["dep:skeg-lab-classify"]
+dynamics = ["dep:skeg-lab-dynamics"]
+control = ["dep:skeg-lab-control"]
+sysid = ["dep:skeg-lab-sysid"]
+mlc = ["dep:skeg-lab-mlc"]
+nn = ["dep:skeg-lab-nn"]
+rom = ["dep:skeg-lab-rom"]
+interp = ["dep:skeg-lab-interp"]
+plot = ["dep:skeg-lab-plot"]
+
+[dependencies]
+skeg-lab-core.workspace = true
+skeg-lab-decomp = { workspace = true, optional = true }
+skeg-lab-spectral = { workspace = true, optional = true }
+skeg-lab-sparse = { workspace = true, optional = true }
+skeg-lab-regression = { workspace = true, optional = true }
+skeg-lab-classify = { workspace = true, optional = true }
+skeg-lab-dynamics = { workspace = true, optional = true }
+skeg-lab-control = { workspace = true, optional = true }
+skeg-lab-sysid = { workspace = true, optional = true }
+skeg-lab-mlc = { workspace = true, optional = true }
+skeg-lab-nn = { workspace = true, optional = true }
+skeg-lab-rom = { workspace = true, optional = true }
+skeg-lab-interp = { workspace = true, optional = true }
+skeg-lab-plot = { workspace = true, optional = true }
+
+[lints]
+workspace = true

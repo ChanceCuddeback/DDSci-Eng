@@ -7,10 +7,10 @@
 //! Run: `cargo run -p ch03-sparsity --bin jelly_compress`
 
 use ch03_sparsity::{data_path, figure_path};
-use dds::core::image_io::{GrayMethod, load_grayscale_with};
-use dds::core::linalg::relative_error;
-use dds::plot::{Figure, ImagePlot};
-use dds::spectral::{CMat, Complex64, fft2, fft2_compress_spectrum, fftshift2, log_magnitude};
+use skeg_lab::core::image_io::{GrayMethod, load_grayscale_with};
+use skeg_lab::core::linalg::relative_error;
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::spectral::{CMat, Complex64, fft2, fft2_compress_spectrum, fftshift2, log_magnitude};
 
 fn main() -> anyhow::Result<()> {
     let img = load_grayscale_with(data_path("jelly.jpg"), GrayMethod::Mean)?;

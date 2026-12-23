@@ -21,18 +21,18 @@
 //!   columns; the notebook's unstandardized `Lasso(alpha=1)` spreads small weights
 //!   over the high powers instead (`--sklearn` to use it);
 //! * backslash is the basic solution from column-pivoted QR
-//!   (`dds_core::linalg::backslash`); the notebook's `lstsq` is SVD-based and matches
+//!   (`skeg_lab_core::linalg::backslash`); the notebook's `lstsq` is SVD-based and matches
 //!   `pinv`;
 //! * the "Thresholded" plot shows the thresholded loadings (the notebook redraws the
 //!   unthresholded ones), and LASSO predictions include the intercept.
 
 use ch04_regression::{apply, figure_path, pinv_fit, randn, rel_error, rng};
-use dds::Mat;
-use dds::core::grid::linspace;
-use dds::core::linalg::backslash;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
-use dds::regression::vandermonde;
-use dds::sparse::{LassoOptions, lasso};
+use skeg_lab::Mat;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::core::linalg::backslash;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::regression::vandermonde;
+use skeg_lab::sparse::{LassoOptions, lasso};
 
 const METHODS: [&str; 3] = ["pinv", "backslash", "LASSO"];
 

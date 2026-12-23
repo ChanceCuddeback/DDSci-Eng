@@ -6,9 +6,9 @@
 //! feedback around `k G(s)`, so the closed loop is `T = k G / (1 + k G)` and its
 //! poles are the roots of `den(s) + k K num(s)`.
 
-use dds::control::{Margins, TransferFunction, margins, step};
-use dds::core::C64;
-use dds::core::grid::logspace;
+use skeg_lab::control::{Margins, TransferFunction, margins, step};
+use skeg_lab::core::C64;
+use skeg_lab::core::grid::logspace;
 
 /// Most poles (counting a conjugate pair as two) the editor allows.
 pub const MAX_ORDER: usize = 8;
@@ -221,7 +221,7 @@ impl Plant {
     /// # Errors
     ///
     /// If a coefficient is not finite.
-    pub fn transfer_function(&self) -> dds::Result<TransferFunction> {
+    pub fn transfer_function(&self) -> skeg_lab::Result<TransferFunction> {
         let k = self.effective_gain();
         let num: Vec<f64> = self.monic(Kind::Zero).iter().map(|c| k * c).collect();
         TransferFunction::new(&num, &self.monic(Kind::Pole))
@@ -328,9 +328,9 @@ impl Analysis {
     /// # Errors
     ///
     /// If the plant is not [valid](Plant::is_valid) or a polynomial root solve fails.
-    pub fn new(plant: &Plant, k: f64) -> dds::Result<Self> {
+    pub fn new(plant: &Plant, k: f64) -> skeg_lab::Result<Self> {
         if !plant.is_valid() {
-            return Err(dds::Error::InvalidArgument("invalid plant".into()));
+            return Err(skeg_lab::Error::InvalidArgument("invalid plant".into()));
         }
         let g = plant.transfer_function()?;
         let plant_gain = plant.effective_gain();
@@ -404,13 +404,13 @@ impl Analysis {
 }
 
 /// `T = k num / (den + k num)`.
-fn closed_loop(num: &[f64], den: &[f64], k: f64) -> dds::Result<TransferFunction> {
+fn closed_loop(num: &[f64], den: &[f64], k: f64) -> skeg_lab::Result<TransferFunction> {
     let knum: Vec<f64> = num.iter().map(|c| k * c).collect();
     TransferFunction::new(&knum, &poly_add(den, &knum))
 }
 
 /// Unit-step response sampled every `dt`, `STEP_SAMPLES` samples from rest.
-fn step_samples(g: &TransferFunction, dt: f64) -> dds::Result<Vec<f64>> {
+fn step_samples(g: &TransferFunction, dt: f64) -> skeg_lab::Result<Vec<f64>> {
     Ok(step(&g.to_ss()?, 0, dt, STEP_SAMPLES)?.output(0))
 }
 
@@ -488,7 +488,7 @@ fn step_info(g: &TransferFunction, poles: &[C64], t: &[f64], y: &[f64]) -> Optio
 
 /// Root locus of `den(s) + κ num(s) = 0` for `κ = c·K` with `c` from 0 to large,
 /// as polylines that follow each closed-loop pole.
-fn root_locus(den: &[f64], num: &[f64], plant_gain: f64) -> dds::Result<Vec<Vec<[f64; 2]>>> {
+fn root_locus(den: &[f64], num: &[f64], plant_gain: f64) -> skeg_lab::Result<Vec<Vec<[f64; 2]>>> {
     // Scale the sweep to the plant: κ₀ = ρ^(n−m), with ρ the largest root magnitude.
     let rho = roots_of(den)?
         .iter()
@@ -555,7 +555,7 @@ fn loop_frequency_response(
     };
     let omega = logspace(lo.max(-4.0), hi.min(6.0), BODE_SAMPLES);
     let l = |s: C64| g.eval(s) * k;
-    let bode = dds::control::bode(&l, &omega);
+    let bode = skeg_lab::control::bode(&l, &omega);
     let data = BodeData {
         log_omega: omega.iter().map(|w| w.log10()).collect(),
         mag_db: bode.mag_db,
@@ -565,7 +565,7 @@ fn loop_frequency_response(
 }
 
 /// Polynomial roots via the companion matrix (no roots for a constant).
-fn roots_of(p: &[f64]) -> dds::Result<Vec<C64>> {
+fn roots_of(p: &[f64]) -> skeg_lab::Result<Vec<C64>> {
     let p = trim(p);
     if p.len() <= 1 {
         return Ok(Vec::new());

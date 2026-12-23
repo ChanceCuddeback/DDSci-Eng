@@ -3,12 +3,12 @@
 
 use std::f64::consts::PI;
 
-use dds::Mat;
-use dds::control::Bode;
-use dds::dynamics::systems::CartPendulum;
-use dds::plot::{LinePlot, Series};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use rand_distr::StandardNormal;
+use skeg_lab::Mat;
+use skeg_lab::control::Bode;
+use skeg_lab::dynamics::systems::CartPendulum;
+use skeg_lab::plot::{LinePlot, Series};
 
 /// The book's parameters (Fig. 8.12): m = 1, M = 5, L = 2, g = −10, δ = 1.
 pub fn cart() -> CartPendulum {
@@ -73,11 +73,11 @@ pub fn figure_path(name: &str) -> std::path::PathBuf {
     } else {
         format!("{name}.png")
     };
-    dds_examples::output_path("ch08", &file)
+    skeg_lab_examples::output_path("ch08", &file)
 }
 
 /// Compact formatting for eigenvalue lists: `[-2.4311, -1.0000 ± 0.5000i, …]`.
-pub fn fmt_eigs(ev: &[dds::core::C64]) -> String {
+pub fn fmt_eigs(ev: &[skeg_lab::core::C64]) -> String {
     let mut parts = Vec::new();
     let mut i = 0;
     while i < ev.len() {

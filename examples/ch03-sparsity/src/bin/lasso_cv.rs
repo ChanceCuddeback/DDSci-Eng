@@ -7,10 +7,10 @@
 //! Run: `cargo run -p ch03-sparsity --bin lasso_cv`
 
 use ch03_sparsity::{figure_path, randn, randn_mat, rng};
-use dds::core::grid::logspace;
-use dds::core::linalg::pinv;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
-use dds::sparse::{LassoOptions, debias, lasso, lasso_cv};
+use skeg_lab::core::grid::logspace;
+use skeg_lab::core::linalg::pinv;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::sparse::{LassoOptions, debias, lasso, lasso_cv};
 
 fn main() -> anyhow::Result<()> {
     let mut r = rng(100);
@@ -50,8 +50,8 @@ fn main() -> anyhow::Result<()> {
         .iter()
         .copied()
         .fold(f64::NEG_INFINITY, f64::max);
-    let black = dds::plot::plotters::style::BLACK;
-    let gray = dds::plot::plotters::style::RGBColor(128, 128, 128);
+    let black = skeg_lab::plot::plotters::style::BLACK;
+    let gray = skeg_lab::plot::plotters::style::RGBColor(128, 128, 128);
     let cv_plot = LinePlot::new()
         .title("10-fold cross-validation")
         .x_label("alpha")

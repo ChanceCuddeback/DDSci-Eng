@@ -9,13 +9,13 @@
 //!   `R₂` and the second point (green); `ξ₃`, `R₃` and the third point (blue).
 //!
 //! The book gives no code for this figure; the points come from
-//! `dds_interp::deim` and the residuals are recomputed here for plotting.
+//! `skeg_lab_interp::deim` and the residuals are recomputed here for plotting.
 
 use ch12_interp::{figure_path, hermite_modes};
-use dds::core::linalg::solve;
-use dds::interp::{deim, select_rows};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::core::linalg::solve;
+use skeg_lab::interp::{deim, select_rows};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 fn main() -> anyhow::Result<()> {
     let (x, psi) = hermite_modes();

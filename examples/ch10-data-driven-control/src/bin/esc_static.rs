@@ -18,9 +18,9 @@ use std::f64::consts::TAU;
 
 use anyhow::Result;
 use ch10_data_driven_control::figure_path;
-use dds::control::{Band, butter};
-use dds::mlc::{Esc, EscRun, Integrator, esc_static};
-use dds::plot::{Figure, LinePlot, Series, plotters::style::RGBColor};
+use skeg_lab::control::{Band, butter};
+use skeg_lab::mlc::{Esc, EscRun, Integrator, esc_static};
+use skeg_lab::plot::{Figure, LinePlot, Series, plotters::style::RGBColor};
 
 /// Run the book's controller on `objective` at `freq` Hz for `t_final` s.
 fn run(objective: fn(f64, f64) -> f64, freq: f64, t_final: f64) -> Result<EscRun> {

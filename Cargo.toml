@@ -7,25 +7,26 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ChanceCuddeback/DDSci-Eng"
 
 [workspace.dependencies]
 # Internal crates
-dds = { path = "crates/dds" }
-dds-core = { path = "crates/dds-core" }
-dds-decomp = { path = "crates/dds-decomp" }
-dds-spectral = { path = "crates/dds-spectral" }
-dds-dynamics = { path = "crates/dds-dynamics" }
-dds-control = { path = "crates/dds-control" }
-dds-sysid = { path = "crates/dds-sysid" }
-dds-mlc = { path = "crates/dds-mlc" }
-dds-plot = { path = "crates/dds-plot" }
-dds-sparse = { path = "crates/dds-sparse" }
-dds-regression = { path = "crates/dds-regression" }
-dds-rl = { path = "crates/dds-rl" }
-dds-nn = { path = "crates/dds-nn" }
-dds-interp = { path = "crates/dds-interp" }
-dds-rom = { path = "crates/dds-rom" }
-dds-classify = { path = "crates/dds-classify" }
+skeg-lab = { path = "crates/skeg-lab" }
+skeg-lab-core = { path = "crates/skeg-lab-core" }
+skeg-lab-decomp = { path = "crates/skeg-lab-decomp" }
+skeg-lab-spectral = { path = "crates/skeg-lab-spectral" }
+skeg-lab-dynamics = { path = "crates/skeg-lab-dynamics" }
+skeg-lab-control = { path = "crates/skeg-lab-control" }
+skeg-lab-sysid = { path = "crates/skeg-lab-sysid" }
+skeg-lab-mlc = { path = "crates/skeg-lab-mlc" }
+skeg-lab-plot = { path = "crates/skeg-lab-plot" }
+skeg-lab-sparse = { path = "crates/skeg-lab-sparse" }
+skeg-lab-regression = { path = "crates/skeg-lab-regression" }
+skeg-lab-rl = { path = "crates/skeg-lab-rl" }
+skeg-lab-nn = { path = "crates/skeg-lab-nn" }
+skeg-lab-interp = { path = "crates/skeg-lab-interp" }
+skeg-lab-rom = { path = "crates/skeg-lab-rom" }
+skeg-lab-classify = { path = "crates/skeg-lab-classify" }
 
 # External (pinned to minor version: 0.x crates break on minor bumps)
 faer = "0.24"

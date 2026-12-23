@@ -13,9 +13,9 @@
 //!
 //! Run: `cargo run --release -p ch11-rl --bin random_walk_td`
 
-use dds::plot::{Colormap, Figure, LinePlot, Series};
-use dds_rl::{RandomWalk, Trace, lambda_return_offline, n_step_td, td_lambda};
 use rand::{SeedableRng, rngs::StdRng};
+use skeg_lab::plot::{Colormap, Figure, LinePlot, Series};
+use skeg_lab_rl::{RandomWalk, Trace, lambda_return_offline, n_step_td, td_lambda};
 
 const RUNS: u64 = 100;
 const EPISODES: usize = 10;
@@ -117,7 +117,7 @@ fn main() -> anyhow::Result<()> {
         bwd_plot = bwd_plot.series(series);
     }
 
-    let path = dds_examples::output_path("ch11", "random_walk_td.png");
+    let path = skeg_lab_examples::output_path("ch11", "random_walk_td.png");
     Figure::new(1, 3)
         .panel_size(520, 420)
         .panel(n_plot)

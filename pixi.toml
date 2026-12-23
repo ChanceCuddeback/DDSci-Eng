@@ -1,7 +1,7 @@
 # Python environment for running the reference notebooks in reference/databook_python
 # and exporting reference arrays for the Rust tests. Rust itself comes from rustup.
 [workspace]
-name = "dds"
+name = "skeg-lab"
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64", "osx-arm64"]
 

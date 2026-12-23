@@ -13,9 +13,11 @@
 //!
 //! Run: `cargo run --release -p ch11-rl --bin cliff_walking`
 
-use dds::plot::{Figure, LinePlot, Series};
-use dds_rl::{GridWorld, TabularConfig, Training, monte_carlo_control, q_learning, rollout, sarsa};
 use rand::{SeedableRng, rngs::StdRng};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab_rl::{
+    GridWorld, TabularConfig, Training, monte_carlo_control, q_learning, rollout, sarsa,
+};
 
 const RUNS: usize = 50;
 const SMOOTH: usize = 10;
@@ -88,7 +90,7 @@ fn main() -> anyhow::Result<()> {
         plot = plot.series(Series::line(&episodes, &smooth(&mean, SMOOTH)).label(name));
     }
 
-    let path = dds_examples::output_path("ch11", "cliff_walking.png");
+    let path = skeg_lab_examples::output_path("ch11", "cliff_walking.png");
     Figure::new(1, 1)
         .panel_size(800, 450)
         .panel(plot)

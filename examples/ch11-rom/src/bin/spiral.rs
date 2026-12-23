@@ -16,10 +16,10 @@
 //! Run: `cargo run -p ch11-rom --bin spiral`
 
 use ch11_rom::{figure_path, spiral, spiral_image, spiral_snapshots};
-use dds::Mat;
-use dds::plot::plotters::style::{BLACK, BLUE, RED};
-use dds::plot::{Figure, ImagePlot, LinePlot, Series};
-use dds::rom::Pod;
+use skeg_lab::Mat;
+use skeg_lab::plot::plotters::style::{BLACK, BLUE, RED};
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::rom::Pod;
 
 fn flip_up(img: &Mat) -> Mat {
     let n = img.nrows();

@@ -1,12 +1,12 @@
-//! Compare dds-control against python-control / `SciPy` (`py/ch08_control_reference.py`).
+//! Compare skeg-lab-control against python-control / `SciPy` (`py/ch08_control_reference.py`).
 //! Run `pixi run test-ref` (exports the arrays, then runs ignored tests).
 
-use dds::Mat;
-use dds::control::{StateSpace, c2d, gram_obsv, lqe, lqr, place};
-use dds::core::C64;
-use dds::core::linalg::{diag, relative_error};
-use dds::dynamics::systems::CartPendulum;
-use dds_examples::reference_array;
+use skeg_lab::Mat;
+use skeg_lab::control::{StateSpace, c2d, gram_obsv, lqe, lqr, place};
+use skeg_lab::core::C64;
+use skeg_lab::core::linalg::{diag, relative_error};
+use skeg_lab::dynamics::systems::CartPendulum;
+use skeg_lab_examples::reference_array;
 
 fn reference(name: &str) -> Mat {
     let (shape, data) = reference_array(name);
@@ -104,8 +104,8 @@ fn assert_slice_close(name: &str, got: &[f64], want: &[f64], tol: f64) {
 #[test]
 #[ignore = "needs `pixi run export-ref`"]
 fn frequency_domain_matches_python_control() {
-    use dds::control::{TransferFunction, bode, hinf_norm, margins};
-    use dds::core::grid::logspace;
+    use skeg_lab::control::{TransferFunction, bode, hinf_norm, margins};
+    use skeg_lab::core::grid::logspace;
 
     let s = TransferFunction::s();
 

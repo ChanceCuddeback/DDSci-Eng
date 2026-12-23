@@ -1,9 +1,9 @@
 //! Numbers printed in the book (Section 8.7). These run with plain `cargo test`.
 
-use dds::Mat;
-use dds::control::{ctrb, lqe, lqr, obsv};
-use dds::core::linalg::{diag, eigenvalues, rank};
-use dds::dynamics::systems::CartPendulum;
+use skeg_lab::Mat;
+use skeg_lab::control::{ctrb, lqe, lqr, obsv};
+use skeg_lab::core::linalg::{diag, eigenvalues, rank};
+use skeg_lab::dynamics::systems::CartPendulum;
 
 #[test]
 fn open_loop_eigenvalues_pendulum_up() {

@@ -4,16 +4,16 @@
 //! contours, wireframes, dendrograms).
 
 use anyhow::Context;
-use dds::Mat;
-use dds::MatRef;
-use dds::classify::Dendrogram;
-use dds::core::matlab::load_mat;
-use dds::decomp::Svd;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Colormap, LinePlot, Series, Series3d};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use rand_distr::StandardNormal;
+use skeg_lab::Mat;
+use skeg_lab::MatRef;
+use skeg_lab::classify::Dendrogram;
+use skeg_lab::core::matlab::load_mat;
+use skeg_lab::decomp::Svd;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Colormap, LinePlot, Series, Series3d};
 
 /// The book's green (dogs, setosa, class 1).
 pub const GREEN: RGBColor = RGBColor(0, 255, 51);
@@ -32,7 +32,7 @@ pub const BLACK: RGBColor = RGBColor(0, 0, 0);
 
 /// `output/ch05/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch05", name)
+    skeg_lab_examples::output_path("ch05", name)
 }
 
 /// Seeded RNG, so every run draws the same random data.
@@ -58,7 +58,7 @@ pub fn seed_arg(default: u64) -> anyhow::Result<u64> {
 /// length, petal width in cm). Rows 0–49 are setosa, 50–99 versicolor, 100–149
 /// virginica.
 pub fn load_iris() -> anyhow::Result<Mat> {
-    let path = dds_examples::data_path("fisheriris.mat");
+    let path = skeg_lab_examples::data_path("fisheriris.mat");
     Ok(load_mat(&path)
         .with_context(|| format!("{} (run `git submodule update --init`)", path.display()))?
         .matrix("meas")?)
@@ -71,7 +71,7 @@ pub fn iris_species() -> Vec<usize> {
 
 /// Load one variable of a book `.mat` file.
 fn load_var(file: &str, var: &str) -> anyhow::Result<Mat> {
-    let path = dds_examples::data_path(file);
+    let path = skeg_lab_examples::data_path(file);
     Ok(load_mat(&path)
         .with_context(|| format!("{} (run `git submodule update --init`)", path.display()))?
         .matrix(var)?)
@@ -81,7 +81,10 @@ fn load_var(file: &str, var: &str) -> anyhow::Result<Mat> {
 pub fn load_dogs_cats() -> anyhow::Result<Mat> {
     let dog = load_var("dogData.mat", "dog")?;
     let cat = load_var("catData.mat", "cat")?;
-    Ok(dds::core::linalg::hstack(&[dog.as_ref(), cat.as_ref()]))
+    Ok(skeg_lab::core::linalg::hstack(&[
+        dog.as_ref(),
+        cat.as_ref(),
+    ]))
 }
 
 /// `[dog_wave cat_wave]`: the same images after a wavelet transform, 32 × 32
@@ -89,14 +92,17 @@ pub fn load_dogs_cats() -> anyhow::Result<Mat> {
 pub fn load_dogs_cats_wavelet() -> anyhow::Result<Mat> {
     let dog = load_var("dogData_w.mat", "dog_wave")?;
     let cat = load_var("catData_w.mat", "cat_wave")?;
-    Ok(dds::core::linalg::hstack(&[dog.as_ref(), cat.as_ref()]))
+    Ok(skeg_lab::core::linalg::hstack(&[
+        dog.as_ref(),
+        cat.as_ref(),
+    ]))
 }
 
 /// `svd(CD − mean(CD(:)), 'econ')` (Codes 5.2–5.3): the *scalar* mean of all
 /// entries is subtracted, not the mean image. Signs follow [`orient_dogs_low`].
 pub fn features(cd: MatRef<'_>) -> anyhow::Result<Svd> {
     let n = (cd.nrows() * cd.ncols()) as f64;
-    let mean = dds::core::linalg::entries(cd).sum::<f64>() / n;
+    let mean = skeg_lab::core::linalg::entries(cd).sum::<f64>() / n;
     let centered = Mat::from_fn(cd.nrows(), cd.ncols(), |i, j| cd[(i, j)] - mean);
     let mut svd = Svd::new(centered.as_ref())?;
     orient_dogs_low(&mut svd, 80);
@@ -162,7 +168,7 @@ pub fn load_census() -> anyhow::Result<Census> {
         "capital_loss",
         "hours_per_week",
     ];
-    let path = dds_examples::data_path("census1994.csv");
+    let path = skeg_lab_examples::data_path("census1994.csv");
     let text = std::fs::read_to_string(&path)
         .with_context(|| format!("{} (run `git submodule update --init`)", path.display()))?;
     let mut lines = text.lines();

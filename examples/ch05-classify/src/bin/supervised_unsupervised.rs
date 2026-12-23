@@ -13,8 +13,8 @@
 //! `2π · randn`, not uniform.
 
 use ch05_classify::{GRAY, GREEN, MAGENTA, clip, dots, figure_path, randn, rng, seed_arg};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// Markers for the points inside the axis box `xr × yr`.
 fn sc(x: &[f64], y: &[f64], color: RGBColor, xr: (f64, f64), yr: (f64, f64)) -> Series {

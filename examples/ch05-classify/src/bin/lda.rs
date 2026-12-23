@@ -26,12 +26,12 @@ use ch05_classify::{
     BLACK, GREEN, MAGENTA, RED, col, contour_segments, dog_cat_split, dots, features, figure_path,
     load_dogs_cats, load_dogs_cats_wavelet, rng, seed_arg, select, with_contour,
 };
-use dds::Mat;
-use dds::classify::{Lda, Qda, accuracy, fisher_direction, signs_from_labels};
-use dds::core::grid::arange;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
 use rand::seq::SliceRandom;
+use skeg_lab::Mat;
+use skeg_lab::classify::{Lda, Qda, accuracy, fisher_direction, signs_from_labels};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// Histogram counts of `values` over `nbins` equal bins spanning `[lo, hi]`.
 fn hist(values: &[f64], lo: f64, hi: f64, nbins: usize) -> (Vec<f64>, Vec<f64>) {

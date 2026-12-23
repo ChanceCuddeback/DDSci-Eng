@@ -9,7 +9,7 @@
 //!
 //! Beyond the book, which only describes the remedy (Eq. 11.72): estimate the
 //! position `c(t)` by the center of mass, shift each snapshot back with a spectral
-//! shift (`dds_rom::align_translation`), and the aligned data is rank one.
+//! shift (`skeg_lab_rom::align_translation`), and the aligned data is rank one.
 //!
 //! Differences from the book: Fig. 11.7(a) is a 2-D waterfall rather than a 3-D
 //! surface. The notebook (`CH11_SEC05_1_Invariance`) computes the SVD but does not
@@ -18,10 +18,10 @@
 //! Run: `cargo run -p ch11-rom --bin translation`
 
 use ch11_rom::{figure_path, translating_wave, waterfall};
-use dds::Mat;
-use dds::plot::plotters::style::{BLACK, BLUE, RED};
-use dds::plot::{Figure, LinePlot, Series};
-use dds::rom::{Pod, align_translation};
+use skeg_lab::Mat;
+use skeg_lab::plot::plotters::style::{BLACK, BLUE, RED};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::rom::{Pod, align_translation};
 
 fn energy_points(pod: &Pod<f64>, log: bool, title: &str) -> LinePlot {
     let pct = pod.energy_percent();

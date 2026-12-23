@@ -22,12 +22,14 @@ use ch05_classify::{
     BLACK, GREEN, MAGENTA, clip, contour_segments, dog_cat_split, dots, features, figure_path,
     load_dogs_cats_wavelet, randn, rng, seed_arg, with_contour, xy,
 };
-use dds::Mat;
-use dds::classify::{Kernel, Svm, SvmOptions, accuracy, cross_val_accuracy, signs_from_labels};
-use dds::core::grid::linspace;
-use dds::core::linalg::vstack;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Plot3d, Series, Series3d};
+use skeg_lab::Mat;
+use skeg_lab::classify::{
+    Kernel, Svm, SvmOptions, accuracy, cross_val_accuracy, signs_from_labels,
+};
+use skeg_lab::core::grid::linspace;
+use skeg_lab::core::linalg::vstack;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Plot3d, Series, Series3d};
 
 /// Points of the line `w·x + b = level` across `x ∈ [lo, hi]`.
 fn line(w: &[f64], b: f64, level: f64, lo: f64, hi: f64) -> (Vec<f64>, Vec<f64>) {

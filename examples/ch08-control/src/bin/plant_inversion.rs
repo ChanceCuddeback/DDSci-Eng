@@ -9,9 +9,9 @@
 //!
 //! Run: `cargo run -p ch08-control --bin plant_inversion`
 
-use dds::control::{TransferFunction, margins, step};
-use dds::core::grid::logspace;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::control::{TransferFunction, margins, step};
+use skeg_lab::core::grid::logspace;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 use ch08_control::{figure_path, fmt_eigs};
 

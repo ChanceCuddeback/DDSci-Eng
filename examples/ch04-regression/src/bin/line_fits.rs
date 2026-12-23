@@ -5,10 +5,10 @@
 //! robust, which motivates the robust regressions of Section 4.4.
 
 use ch04_regression::{figure_path, line_data_x, line_data_y};
-use dds::core::grid::arange;
-use dds::plot::plotters::style::RED;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::regression::{FitNorm, NelderMeadOptions, line_fit};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::plotters::style::RED;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::regression::{FitNorm, NelderMeadOptions, line_fit};
 
 fn main() -> anyhow::Result<()> {
     let x = line_data_x();

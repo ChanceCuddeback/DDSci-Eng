@@ -31,10 +31,10 @@ use ch05_classify::{
     BLACK, GREEN, MAGENTA, ORANGE, dog_cat_split, dots, features, figure_path, iris_species,
     load_census, load_dogs_cats_wavelet, load_iris, rng, seed_arg,
 };
-use dds::MatRef;
-use dds::classify::{DecisionTree, RandomForest, TreeOptions, cross_val_accuracy};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::MatRef;
+use skeg_lab::classify::{DecisionTree, RandomForest, TreeOptions, cross_val_accuracy};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// 10-fold cross-validated error of a tree with options `opts`.
 fn cv_error(x: MatRef<'_>, y: &[usize], opts: &TreeOptions) -> anyhow::Result<f64> {
@@ -145,7 +145,7 @@ fn main() -> anyhow::Result<()> {
         "dog/cat 10-fold class error: {single_err:.4} (2 splits, book ≈ 0.16), {:.4} (depth 2, notebook); \
          test accuracy {:.3}",
         cv_error(xtrain.as_ref(), &label, &depth2)?,
-        dds::classify::accuracy(&truth, &dc.predict(test.as_ref())?)
+        skeg_lab::classify::accuracy(&truth, &dc.predict(test.as_ref())?)
     );
 
     // Random forests on the same data.

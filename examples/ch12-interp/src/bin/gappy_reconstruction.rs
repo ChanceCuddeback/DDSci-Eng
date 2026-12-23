@@ -20,11 +20,11 @@ use ch12_interp::{
     GRAY, book_gappy, figure_path, hermite_modes, hot, index_axis, l2_error, random_mask, rng,
     test_function,
 };
-use dds::Mat;
-use dds::core::stats::trapezoid_weights;
-use dds::interp::{gappy_matrix, mask_to_indices};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::core::stats::trapezoid_weights;
+use skeg_lab::interp::{gappy_matrix, mask_to_indices};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, Series};
 
 /// Default RNG seed for the three masks (override with the first argument).
 const SEED: u64 = 3;

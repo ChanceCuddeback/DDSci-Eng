@@ -24,10 +24,10 @@ use ch05_classify::{
     BLACK, GREEN, MAGENTA, col, contour_segments, dots, features, figure_path,
     load_dogs_cats_wavelet, rng, seed_arg, select, wireframe, with_contour,
 };
-use dds::Mat;
-use dds::classify::{CovarianceType, GaussianMixture, GmmOptions};
-use dds::core::grid::{linspace, meshgrid};
-use dds::plot::{Figure, LinePlot, Plot3d};
+use skeg_lab::Mat;
+use skeg_lab::classify::{CovarianceType, GaussianMixture, GmmOptions};
+use skeg_lab::core::grid::{linspace, meshgrid};
+use skeg_lab::plot::{Figure, LinePlot, Plot3d};
 
 /// Density of `gmm` on the grid (`z[(i, j)]` at `(xs[j], ys[i])`).
 fn density(gmm: &GaussianMixture, xs: &[f64], ys: &[f64]) -> anyhow::Result<Mat> {

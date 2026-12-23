@@ -18,10 +18,10 @@
 //! 50 green test points).
 
 use ch05_classify::{BLACK, BLUE, RED, clip, dots, figure_path, rng, seed_arg, two_ellipses, xy};
-use dds::Mat;
-use dds::classify::{KMeans, KMeansOptions};
-use dds::core::linalg::vstack;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::classify::{KMeans, KMeansOptions};
+use skeg_lab::core::linalg::vstack;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// Index of the nearest row of `centers` to `(px, py)`.
 fn nearest(centers: &Mat, px: f64, py: f64) -> usize {
@@ -109,7 +109,7 @@ fn main() -> anyhow::Result<()> {
     );
     let slope = (c[(1, 1)] - c[(0, 1)]) / (c[(1, 0)] - c[(0, 0)]);
     let b = midy + midx / slope;
-    let xsep = dds::core::grid::arange(-1.0, 2.0, 0.1);
+    let xsep = skeg_lab::core::grid::arange(-1.0, 2.0, 0.1);
     let ysep: Vec<f64> = xsep.iter().map(|v| -v / slope + b).collect();
 
     // Which cluster is which ellipse: the one nearer each ellipse's training mean.

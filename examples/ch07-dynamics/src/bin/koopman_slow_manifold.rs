@@ -11,7 +11,7 @@
 //! wireframes.
 //!
 //! The book derives `K` by hand. The right panels find it from data instead: extended
-//! DMD (`dds::sysid::edmd`) on samples of the nonlinear system, with the dictionary
+//! DMD (`skeg_lab::sysid::edmd`) on samples of the nonlinear system, with the dictionary
 //! `(x₁, x₂, x₁²)`, recovers the eigenvalues `μ, λ, 2μ` and the eigenfunction
 //! `φ_λ = x₂ − b x₁²`, `b = λ / (λ − 2μ)`, and predicts new trajectories. Plain DMD on
 //! `(x₁, x₂)` alone, a linear model of a nonlinear system, cannot.
@@ -19,12 +19,12 @@
 //! Run: `cargo run --release -p ch07-dynamics --bin koopman_slow_manifold`
 
 use ch07_dynamics::{figure_path, row, simulate, times};
-use dds::Mat;
-use dds::core::linalg::expm;
-use dds::dynamics::systems::SlowManifold;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Plot3d, Series, Series3d};
-use dds::sysid::edmd;
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::expm;
+use skeg_lab::dynamics::systems::SlowManifold;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Plot3d, Series, Series3d};
+use skeg_lab::sysid::edmd;
 
 const RED: RGBColor = RGBColor(230, 120, 120);
 const BLUE: RGBColor = RGBColor(120, 140, 230);
@@ -62,7 +62,7 @@ fn wireframe(
 }
 
 /// Fit `Ψ_Y ≈ K Ψ_X` on the dictionary `psi`, from sample pairs of trajectories.
-fn fit(trajs: &[Mat], psi: &dyn Fn(f64, f64) -> Vec<f64>) -> anyhow::Result<dds::sysid::Edmd> {
+fn fit(trajs: &[Mat], psi: &dyn Fn(f64, f64) -> Vec<f64>) -> anyhow::Result<skeg_lab::sysid::Edmd> {
     let pairs: Vec<(Vec<f64>, Vec<f64>)> = trajs
         .iter()
         .flat_map(|t| {
@@ -130,7 +130,7 @@ fn main() -> anyhow::Result<()> {
     let trajs: Vec<Mat> = starts.map(|x0| simulate(&sys, &x0, dt, 50, 10)).collect();
     let koopman = fit(&trajs, &|a, b| vec![a, b, a * a])?;
     let linear = fit(&trajs, &|a, b| vec![a, b])?;
-    let show = |name: &str, e: &dds::sysid::Edmd| {
+    let show = |name: &str, e: &skeg_lab::sysid::Edmd| {
         let mut w: Vec<f64> = e.continuous_eigenvalues(dt).iter().map(|c| c.re).collect();
         w.sort_by(f64::total_cmp);
         println!("{name}: continuous eigenvalues {w:.6?}");
@@ -162,7 +162,7 @@ fn main() -> anyhow::Result<()> {
     // Prediction from a new initial condition, compared with the truth.
     let (x0, n) = ([1.8, 3.0], 401);
     let truth = simulate(&sys, &x0, dt, n, 10);
-    let predict = |e: &dds::sysid::Edmd, psi0: Vec<f64>| {
+    let predict = |e: &skeg_lab::sysid::Edmd, psi0: Vec<f64>| {
         let mut y = Mat::from_fn(psi0.len(), 1, |i, _| psi0[i]);
         let mut out = vec![y[(1, 0)]];
         for _ in 1..n {

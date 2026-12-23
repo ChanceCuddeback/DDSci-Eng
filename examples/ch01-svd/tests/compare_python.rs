@@ -1,8 +1,8 @@
 //! Compare the Rust SVD pipeline against arrays exported by `py/ch01_svd_reference.py`.
 //! Run `pixi run export-ref` first, then `cargo test -p ch01-svd -- --ignored`.
 
-use dds::decomp::Svd;
-use dds_examples::reference_array;
+use skeg_lab::decomp::Svd;
+use skeg_lab_examples::reference_array;
 
 fn load_npy(name: &str) -> Vec<f64> {
     reference_array(name.trim_end_matches(".npy")).1
@@ -31,7 +31,7 @@ fn dog_svd_matches_numpy() {
     let err_ref = load_npy("ch01_dog_rel_err.npy");
     for (r, e_ref) in ranks.iter().zip(&err_ref) {
         let xr = svd.reconstruct(*r as usize);
-        let e = dds::core::linalg::relative_error(x.as_ref(), xr.as_ref());
+        let e = skeg_lab::core::linalg::relative_error(x.as_ref(), xr.as_ref());
         println!("r = {r}: rust {e:.6}, numpy {e_ref:.6}");
         assert!((e - e_ref).abs() < 1e-10);
     }

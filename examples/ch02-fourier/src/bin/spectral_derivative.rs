@@ -6,10 +6,10 @@
 //! Run: `cargo run -p ch02-fourier --bin spectral_derivative`
 
 use ch02_fourier::{figure_path, gaussian_cosine};
-use dds::core::grid::arange;
-use dds::plot::plotters::style::BLACK;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::{forward_difference, spectral_derivative};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::plotters::style::BLACK;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::{forward_difference, spectral_derivative};
 
 fn max_err(a: &[f64], b: &[f64]) -> f64 {
     a.iter()

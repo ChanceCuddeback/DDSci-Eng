@@ -3,9 +3,9 @@
 //! Run: `cargo run -p ch02-fourier --bin wavelets`
 
 use ch02_fourier::figure_path;
-use dds::core::grid::arange;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::{haar_wavelet, mexican_hat};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::{haar_wavelet, mexican_hat};
 
 fn main() -> anyhow::Result<()> {
     let t = arange(-0.2, 1.2, 0.0005);

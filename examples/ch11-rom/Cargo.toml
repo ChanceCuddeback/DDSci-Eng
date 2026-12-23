@@ -6,8 +6,8 @@ edition.workspace = true
 publish = false
 
 [dependencies]
-dds.workspace = true
-dds-examples = { path = "../common" }
+skeg-lab.workspace = true
+skeg-lab-examples = { path = "../common" }
 anyhow.workspace = true
 
 [lints]

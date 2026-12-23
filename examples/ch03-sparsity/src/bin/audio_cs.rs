@@ -8,10 +8,10 @@
 //! Run: `cargo run -p ch03-sparsity --bin audio_cs`
 
 use ch03_sparsity::{figure_path, rng, two_tone};
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
-use dds::sparse::{BpOptions, basis_pursuit, cosamp};
-use dds::spectral::{dct_matrix_rows, idct, psd};
 use rand::RngExt;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::sparse::{BpOptions, basis_pursuit, cosamp};
+use skeg_lab::spectral::{dct_matrix_rows, idct, psd};
 
 fn main() -> anyhow::Result<()> {
     let n = 4096;
@@ -72,7 +72,7 @@ fn main() -> anyhow::Result<()> {
             .y_range(0.0, 1200.0)
             .series(Series::line(&freq, &spectrum(v)).color(color))
     };
-    let black = dds::plot::plotters::style::BLACK;
+    let black = skeg_lab::plot::plotters::style::BLACK;
     let fig = Figure::new(3, 2)
         .panel_size(600, 320)
         .panel(

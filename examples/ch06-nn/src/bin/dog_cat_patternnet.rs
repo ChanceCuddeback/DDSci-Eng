@@ -9,7 +9,7 @@
 //! images held out for validation, and training stopped once the validation loss
 //! has not improved for 6 epochs (`max_fail`), keeping the best weights. MATLAB
 //! trains with scaled conjugate gradients (`trainscg`); here full-batch L-BFGS
-//! (`dds_regression::lbfgs`, another quasi-Newton-like method) runs for up to 200
+//! (`skeg_lab_regression::lbfgs`, another quasi-Newton-like method) runs for up to 200
 //! iterations and the weights with the lowest validation loss seen are kept, which
 //! is early stopping without the stop. `--no-validation` trains on all 80
 //! training images instead. MATLAB also holds out a 15% test
@@ -27,13 +27,13 @@
 //! Run: `cargo run --release -p ch06-nn --bin dog_cat_patternnet [-- --no-validation] [--seed N]`
 
 use ch06_nn::{figure_path, load_dog_cat};
-use dds::core::linalg::hstack;
-use dds::nn::{
+use skeg_lab::core::linalg::hstack;
+use skeg_lab::nn::{
     Activation, Dense, Loss, MinMaxScaler, Rng, Sequential, accuracy, argmax_columns, one_hot,
     select_columns,
 };
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
-use dds::regression::{LbfgsOptions, lbfgs};
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::regression::{LbfgsOptions, lbfgs};
 
 fn bars(title: &str, y: &[f64]) -> LinePlot {
     let x: Vec<f64> = (1..=y.len()).map(|k| k as f64).collect();
@@ -131,7 +131,8 @@ fn main() -> anyhow::Result<()> {
         ((1.0 - acc2) * 80.0).round()
     );
 
-    let row = |m: &dds::Mat, i: usize| -> Vec<f64> { (0..m.ncols()).map(|j| m[(i, j)]).collect() };
+    let row =
+        |m: &skeg_lab::Mat, i: usize| -> Vec<f64> { (0..m.ncols()).map(|j| m[(i, j)]).collect() };
     let path = figure_path("dog_cat_patternnet.png");
     Figure::new(4, 1)
         .panel_size(900, 220)

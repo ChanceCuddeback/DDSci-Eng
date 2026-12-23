@@ -15,7 +15,7 @@
 //! with Levenberg–Marquardt for up to 1000 epochs with early stopping on a random
 //! validation split. Here Adam trains on mini-batches of 256 for 600 epochs
 //! (`--iters N`), with the learning rate stepped down from 10⁻³ to 3·10⁻⁴ and
-//! 10⁻⁴; or, with `--lbfgs`, full-batch L-BFGS (`dds_regression::lbfgs`, default
+//! 10⁻⁴; or, with `--lbfgs`, full-batch L-BFGS (`skeg_lab_regression::lbfgs`, default
 //! 1000 iterations), which in about the same time gets a loss ten times higher.
 //! The book reports a mean squared error "on the order of 10⁻⁵"
 //! (Fig. 6.15b), presumably in the original units (MATLAB reverses `mapminmax`
@@ -40,13 +40,13 @@
 //! Run: `cargo run --release -p ch06-nn --bin lorenz_nn [-- --iters N] [--lbfgs] [--seed N]`
 
 use ch06_nn::{figure_path, row};
-use dds::Mat;
-use dds::dynamics::rk4;
-use dds::dynamics::systems::Lorenz;
-use dds::nn::{Activation, Adam, Dense, FitOptions, Loss, MinMaxScaler, Rng, Sequential};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, PALETTE, Plot3d, Series, Series3d};
-use dds::regression::{LbfgsOptions, lbfgs};
+use skeg_lab::Mat;
+use skeg_lab::dynamics::rk4;
+use skeg_lab::dynamics::systems::Lorenz;
+use skeg_lab::nn::{Activation, Adam, Dense, FitOptions, Loss, MinMaxScaler, Rng, Sequential};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Plot3d, Series, Series3d};
+use skeg_lab::regression::{LbfgsOptions, lbfgs};
 
 const DT: f64 = 0.01;
 const STEPS: usize = 800; // T = 8
@@ -122,7 +122,7 @@ fn main() -> anyhow::Result<()> {
         net.num_params()
     );
 
-    let curve = dds_examples::timed("training", || -> anyhow::Result<Vec<f64>> {
+    let curve = skeg_lab_examples::timed("training", || -> anyhow::Result<Vec<f64>> {
         if use_lbfgs {
             let mut curve = Vec::new();
             let w0 = net.params();

@@ -1,17 +1,17 @@
-//! Compare `dds::spectral` against the book's notebooks, re-run with fixed seeds by
+//! Compare `skeg_lab::spectral` against the book's notebooks, re-run with fixed seeds by
 //! `py/ch02_fourier_reference.py`. Run `pixi run test-ref` (exports the arrays, then
 //! runs ignored tests), or `pixi run export-ref` then
 //! `cargo test -p ch02-fourier -- --ignored --nocapture`.
 
 use ch02_fourier as ex;
-use dds::Mat;
-use dds::core::interp::{CubicSpline, SplineBoundary};
-use dds::core::linalg::{max_abs, relative_error};
-use dds::spectral::{
+use skeg_lab::Mat;
+use skeg_lab::core::interp::{CubicSpline, SplineBoundary};
+use skeg_lab::core::linalg::{max_abs, relative_error};
+use skeg_lab::spectral::{
     FourierSeries, fft2, fft2_compress_spectrum, forward_difference, haar_wavedec2, lowpass_disk,
     psd_filter, spectral_derivative, spectrogram,
 };
-use dds_examples::reference_array;
+use skeg_lab_examples::reference_array;
 
 /// Reference array as a matrix (vectors become one column).
 fn reference(name: &str) -> Mat {

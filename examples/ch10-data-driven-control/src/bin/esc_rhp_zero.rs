@@ -29,13 +29,13 @@
 
 use anyhow::Result;
 use ch10_data_driven_control::figure_path;
-use dds::control::{DiscreteFilter, SisoFilter, TransferFunction, c2d};
-use dds::core::C64;
-use dds::mlc::Esc;
-use dds::plot::{Figure, LinePlot, Series, plotters::style::RGBColor};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
+use skeg_lab::control::{DiscreteFilter, SisoFilter, TransferFunction, c2d};
+use skeg_lab::core::C64;
+use skeg_lab::mlc::Esc;
+use skeg_lab::plot::{Figure, LinePlot, Series, plotters::style::RGBColor};
 
 const DT: f64 = 1e-3;
 const T_FINAL: f64 = 100.0;

@@ -3,11 +3,11 @@
 //! Everything here is cheap (4-state Riccati equations), so the app simply
 //! redesigns whenever a setting changes.
 
-use dds::control::{lqe, lqr};
-use dds::core::C64;
-use dds::core::linalg::{diag, eigenvalues};
-use dds::dynamics::systems::CartPendulum;
-use dds::{Error, Mat, MatRef, Result};
+use skeg_lab::control::{lqe, lqr};
+use skeg_lab::core::C64;
+use skeg_lab::core::linalg::{diag, eigenvalues};
+use skeg_lab::dynamics::systems::CartPendulum;
+use skeg_lab::{Error, Mat, MatRef, Result};
 
 /// Which linearization of the cart-pendulum the controller is designed on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

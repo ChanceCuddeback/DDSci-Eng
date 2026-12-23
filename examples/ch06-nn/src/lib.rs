@@ -6,12 +6,12 @@
 //! surveys architectures without code and has no example.
 
 use anyhow::Context;
-use dds::Mat;
-use dds::core::matlab::load_mat;
+use skeg_lab::Mat;
+use skeg_lab::core::matlab::load_mat;
 
 /// `output/ch06/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch06", name)
+    skeg_lab_examples::output_path("ch06", name)
 }
 
 /// The wavelet-transformed dog and cat images of Sections 5.x and 6.1
@@ -19,7 +19,7 @@ pub fn figure_path(name: &str) -> std::path::PathBuf {
 /// `32 × 32` images in column-major order.
 pub fn load_dog_cat() -> anyhow::Result<(Mat, Mat)> {
     let load = |file: &str, var: &str| -> anyhow::Result<Mat> {
-        let path = dds_examples::data_path(file);
+        let path = skeg_lab_examples::data_path(file);
         load_mat(&path)
             .with_context(|| format!("loading {} (book data submodule)", path.display()))?
             .matrix(var)
@@ -44,7 +44,7 @@ pub fn load_letters(test: bool) -> anyhow::Result<(Mat, Vec<usize>)> {
     } else {
         ("lettersTrainSet.mat", "XTrain")
     };
-    let path = dds_examples::data_path(file);
+    let path = skeg_lab_examples::data_path(file);
     let a = load_mat(&path)
         .with_context(|| format!("loading {} (book data submodule)", path.display()))?
         .array(var)

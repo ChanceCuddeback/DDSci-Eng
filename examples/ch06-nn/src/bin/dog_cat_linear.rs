@@ -6,7 +6,7 @@
 //!
 //! The book calls MATLAB's `lasso(train.', label.', 'Lambda', 0.1)`, which
 //! standardizes the pixels and fits an intercept; that is what is plotted here
-//! (`dds_sparse::lasso` with `standardize`). The notebook calls scikit-learn's
+//! (`skeg_lab_sparse::lasso` with `standardize`). The notebook calls scikit-learn's
 //! `Lasso()` instead: `alpha = 1` on the raw pixels. Its result is printed as well,
 //! and checked against scikit-learn in `tests/compare_python.rs`.
 //!
@@ -17,10 +17,10 @@
 //! Run: `cargo run -p ch06-nn --bin dog_cat_linear`
 
 use ch06_nn::{figure_path, image, load_dog_cat};
-use dds::Mat;
-use dds::core::linalg::{hstack, pinv};
-use dds::plot::{Figure, ImagePlot, LinePlot, PALETTE, Series};
-use dds::sparse::{LassoOptions, lasso};
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::{hstack, pinv};
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, PALETTE, Series};
+use skeg_lab::sparse::{LassoOptions, lasso};
 
 /// `sign(scores)`, accuracy, and dogs/cats misclassified (first 20 are dogs).
 fn evaluate(scores: &[f64]) -> (Vec<f64>, f64, usize, usize) {

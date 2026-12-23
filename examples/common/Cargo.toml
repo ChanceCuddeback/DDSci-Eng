@@ -1,12 +1,12 @@
 [package]
-name = "dds-examples"
+name = "skeg-lab-examples"
 description = "Helpers shared by the chapter examples (paths, data loading, timing). Not part of the library."
 version.workspace = true
 edition.workspace = true
 publish = false
 
 [dependencies]
-dds-core.workspace = true
+skeg-lab-core.workspace = true
 anyhow.workspace = true
 npyz.workspace = true
 

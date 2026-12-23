@@ -2,16 +2,16 @@
 //! the grids and simulations of Codes 11.1–11.6, used by the binaries and by the
 //! comparison tests.
 
-use dds::Mat;
-use dds::core::C64;
-use dds::core::grid::linspace;
-use dds::plot::{Colormap, LinePlot, Series};
-use dds::rom::{GalerkinRom, Pod};
-use dds::spectral::{CMat, Schrodinger};
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::plot::{Colormap, LinePlot, Series};
+use skeg_lab::rom::{GalerkinRom, Pod};
+use skeg_lab::spectral::{CMat, Schrodinger};
 
 /// `output/ch11/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch11", name)
+    skeg_lab_examples::output_path("ch11", name)
 }
 
 /// `n` points of a periodic grid on `[−L/2, L/2)`: MATLAB's
@@ -94,7 +94,7 @@ pub fn rom_prediction(
     pod: &Pod<C64>,
     r: usize,
     times: &[f64],
-) -> dds::Result<CMat> {
+) -> skeg_lab::Result<CMat> {
     let basis = pod.basis(r);
     let rom = GalerkinRom::schrodinger(&sim.eq, basis)?;
     let u0 = column(&sim.u, 0);
@@ -207,7 +207,7 @@ pub fn column(u: &CMat, j: usize) -> Vec<C64> {
 /// (`2 kmax + 1` modes) and transform back (Fig. 11.1c, d).
 pub fn fourier_truncate(u: &[f64], kmax: usize) -> Vec<f64> {
     let n = u.len();
-    let mut uhat = dds::spectral::fft(u);
+    let mut uhat = skeg_lab::spectral::fft(u);
     for (k, c) in uhat.iter_mut().enumerate() {
         let freq = if k <= n / 2 { k } else { n - k };
         // The Nyquist bin of an even-length signal is shared by ±n/2; keep it only
@@ -216,7 +216,7 @@ pub fn fourier_truncate(u: &[f64], kmax: usize) -> Vec<f64> {
             *c = C64::new(0.0, 0.0);
         }
     }
-    dds::spectral::ifft(&uhat)
+    skeg_lab::spectral::ifft(&uhat)
         .into_iter()
         .map(|z| z.re)
         .collect()

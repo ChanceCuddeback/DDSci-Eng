@@ -3,8 +3,8 @@
 
 use std::path::PathBuf;
 
-use dds::control::{TransferFunction, step};
-use dds::plot::plotters::style::RGBColor;
+use skeg_lab::control::{TransferFunction, step};
+use skeg_lab::plot::plotters::style::RGBColor;
 
 /// Simulation step of Code 10.1 (s).
 pub const PID_DT: f64 = 0.001;
@@ -76,7 +76,7 @@ impl PidResponse {
 ///
 /// If a transfer function has no state-space realization (cannot happen for
 /// these proper loops).
-pub fn pid_response(gains: &[f64]) -> dds::Result<PidResponse> {
+pub fn pid_response(gains: &[f64]) -> skeg_lab::Result<PidResponse> {
     let k = pid(gains[0], gains[1], gains[2]);
     let g = plant();
     let closed = (&k * &g).feedback(&TransferFunction::gain(1.0));
@@ -121,7 +121,7 @@ pub fn pid_cost(gains: &[f64]) -> f64 {
 
 /// Output figure path under `output/ch10/`.
 pub fn figure_path(name: &str) -> PathBuf {
-    dds_examples::output_path("ch10", &format!("{name}.png"))
+    skeg_lab_examples::output_path("ch10", &format!("{name}.png"))
 }
 
 /// Red (`frac = 0`, early generations) to blue (`frac = 1`, late), the color

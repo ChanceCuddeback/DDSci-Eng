@@ -1,4 +1,4 @@
-# dds: Data-Driven Science & Engineering in Rust
+# skeg-lab: Data-Driven Science & Engineering in Rust
 
 Working through Brunton & Kutz, *Data-Driven Science and Engineering*, as a
 reusable Rust library plus one example package per chapter.
@@ -7,57 +7,57 @@ reusable Rust library plus one example package per chapter.
 
 ```
 crates/
-  dds/            umbrella crate: re-exports everything behind Cargo features
-  dds-core/       Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
-                  expm/solve/inv/pinv/rank/cond, MATLAB backslash (basic solution from
-                  column-pivoted QR), cubic splines, entry-wise helpers (max_abs,
-                  min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
-  dds-decomp/     Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA;
-                  an SVD through unblocked Householder QR for very long matrices, which keeps
-                  singular values faer's SVD loses below ~1e-12 σ₁ (used by HAVOK)
-  dds-spectral/   Ch 2: Fourier series, 1-D/2-D FFT, PSD filtering, spectral derivatives,
-                  spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets;
-                  DCT-II/III and DCT basis matrices (Ch 3); linear/nonlinear Schrödinger
-                  solver (harmonic oscillator, NLS) with integrating-factor RK4 (Ch 11)
-  dds-sparse/     Ch 3: basis pursuit (interior point) and denoising (LASSO homotopy) with
-                  certified exact solutions, CoSaMP/OMP, LASSO + k-fold CV + debiasing,
-                  L1 (robust) regression, sparse representation classification, robust PCA,
-                  QR-pivoted sparse sensor placement; Ch 4: elastic net (scikit-learn's
-                  objective, optional MATLAB-style standardization), square-root LASSO
-  dds-regression/ Ch 4: Nelder–Mead (SciPy `fmin`), Brent, steepest/alternating descent,
-                  L-BFGS; polynomial libraries, E∞/E₁/E₂ line fits; ridge, Huber;
-                  k-fold splits; KL divergence, AIC/BIC, AR(p) fits
-  dds-classify/   Ch 5: k-means (Lloyd, k-means++), hierarchical clustering (7 linkages,
-                  dendrogram coordinates, flat clusters), GMM by EM, LDA/QDA, linear and
-                  kernel SVM (libsvm SMO), CART trees, random forests, stratified k-fold
-  dds-dynamics/   RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum,
-                  the logistic map and the slow-manifold system of Sec. 7.4
-  dds-control/    Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
-                  Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
-                  (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm;
-                  Ch 9: discrete models + dlyap, Hankel singular values, balanced
-                  truncation, balanced POD; Butterworth filters and sample-by-sample
-                  IIR / discretized transfer functions (Ch 10)
-  dds-sysid/      Ch 7: exact DMD, SINDy (polynomial libraries, sequentially thresholded
-                  least squares, simulable models), EDMD, HAVOK; Ch 9: Hankel matrices,
-                  snapshot shift pairs, ERA, OKID
-  dds-nn/         Ch 6: small neural-network library on faer alone: dense, 2-D convolution
-                  and max-pooling layers; linear/step/logistic/tanh/ReLU/radbas/softmax
-                  activations; MSE and cross-entropy; backpropagation with a finite-difference
-                  gradient check; SGD (mini-batch, momentum) and Adam with Keras' update
-                  rules; seeded init and shuffling, early stopping, mapminmax scaling
-  dds-mlc/        Ch 10: binary-coded genetic algorithm, extremum-seeking control
-  dds-interp/     Ch 12: gappy POD (optionally quadrature-weighted) with κ(M), greedy
-                  sensor placement (min condition number, diagonal-dominance proxy),
-                  maximal-variance candidates (mode extrema), DEIM and Q-DEIM indices and
-                  the DEIM projector U (PᵀU)⁻¹ for real or complex bases
-  dds-rom/        Ch 11 (1st ed.): POD of real or complex snapshots (energy/rank selection,
-                  projection, quadrature-weighted POD), POD-Galerkin ROMs of
-                  `u_t = L u + γ|u|²u` with the cubic term as an offline tensor,
-                  Gauss–Hermite functions, center-of-mass alignment of translating data
-  dds-plot/       Figure grids of line plots (linear/log axes, bars), 3-D line/point plots, box plots
-                  (matplotlib's quartiles, whiskers and fliers) and matrix images
-                  (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
+  skeg-lab/             umbrella crate: re-exports everything behind Cargo features
+  skeg-lab-core/        Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
+                        expm/solve/inv/pinv/rank/cond, MATLAB backslash (basic solution from
+                        column-pivoted QR), cubic splines, entry-wise helpers (max_abs,
+                        min_max), mean/median, Gaussian blur and anti-aliased resize (skimage)
+  skeg-lab-decomp/      Ch 1: SVD + truncation, optimal hard threshold, randomized SVD, PCA;
+                        an SVD through unblocked Householder QR for very long matrices, which keeps
+                        singular values faer's SVD loses below ~1e-12 σ₁ (used by HAVOK)
+  skeg-lab-spectral/    Ch 2: Fourier series, 1-D/2-D FFT, PSD filtering, spectral derivatives,
+                        spectral PDE solvers (heat, advection, Burgers), spectrogram, Haar wavelets;
+                        DCT-II/III and DCT basis matrices (Ch 3); linear/nonlinear Schrödinger
+                        solver (harmonic oscillator, NLS) with integrating-factor RK4 (Ch 11)
+  skeg-lab-sparse/      Ch 3: basis pursuit (interior point) and denoising (LASSO homotopy) with
+                        certified exact solutions, CoSaMP/OMP, LASSO + k-fold CV + debiasing,
+                        L1 (robust) regression, sparse representation classification, robust PCA,
+                        QR-pivoted sparse sensor placement; Ch 4: elastic net (scikit-learn's
+                        objective, optional MATLAB-style standardization), square-root LASSO
+  skeg-lab-regression/  Ch 4: Nelder–Mead (SciPy `fmin`), Brent, steepest/alternating descent,
+                        L-BFGS; polynomial libraries, E∞/E₁/E₂ line fits; ridge, Huber;
+                        k-fold splits; KL divergence, AIC/BIC, AR(p) fits
+  skeg-lab-classify/    Ch 5: k-means (Lloyd, k-means++), hierarchical clustering (7 linkages,
+                        dendrogram coordinates, flat clusters), GMM by EM, LDA/QDA, linear and
+                        kernel SVM (libsvm SMO), CART trees, random forests, stratified k-fold
+  skeg-lab-dynamics/    RK4 integration, numeric linearization; Lorenz, pendulum, cart-pendulum,
+                        the logistic map and the slow-manifold system of Sec. 7.4
+  skeg-lab-control/     Ch 8: StateSpace, ctrb/obsv, CARE, LQR, LQE (Kalman), place,
+                        Lyapunov/Gramians, c2d (ZOH), lsim/step/impulse; TransferFunction
+                        (arithmetic, feedback, ss2tf/tf2ss), Bode, margins, H∞ norm;
+                        Ch 9: discrete models + dlyap, Hankel singular values, balanced
+                        truncation, balanced POD; Butterworth filters and sample-by-sample
+                        IIR / discretized transfer functions (Ch 10)
+  skeg-lab-sysid/       Ch 7: exact DMD, SINDy (polynomial libraries, sequentially thresholded
+                        least squares, simulable models), EDMD, HAVOK; Ch 9: Hankel matrices,
+                        snapshot shift pairs, ERA, OKID
+  skeg-lab-nn/          Ch 6: small neural-network library on faer alone: dense, 2-D convolution
+                        and max-pooling layers; linear/step/logistic/tanh/ReLU/radbas/softmax
+                        activations; MSE and cross-entropy; backpropagation with a finite-difference
+                        gradient check; SGD (mini-batch, momentum) and Adam with Keras' update
+                        rules; seeded init and shuffling, early stopping, mapminmax scaling
+  skeg-lab-mlc/         Ch 10: binary-coded genetic algorithm, extremum-seeking control
+  skeg-lab-interp/      Ch 12: gappy POD (optionally quadrature-weighted) with κ(M), greedy
+                        sensor placement (min condition number, diagonal-dominance proxy),
+                        maximal-variance candidates (mode extrema), DEIM and Q-DEIM indices and
+                        the DEIM projector U (PᵀU)⁻¹ for real or complex bases
+  skeg-lab-rom/         Ch 11 (1st ed.): POD of real or complex snapshots (energy/rank selection,
+                        projection, quadrature-weighted POD), POD-Galerkin ROMs of
+                        `u_t = L u + γ|u|²u` with the cubic term as an offline tensor,
+                        Gauss–Hermite functions, center-of-mass alignment of translating data
+  skeg-lab-plot/        Figure grids of line plots (linear/log axes, bars), 3-D line/point plots, box plots
+                        (matplotlib's quartiles, whiskers and fliers) and matrix images
+                        (incl. listed colormaps such as the book's CC2), animated GIFs (plotters)
 examples/
   common/         paths (data/, output/) and timing helpers for the examples
   ch01-svd/       svd_image_compression, rsvd_comparison, optimal_threshold
@@ -102,10 +102,10 @@ data/             extra datasets of your own (not committed)
 output/           generated figures and reference arrays (not committed)
 ```
 
-Dependency direction: `dds-core` ← `dds-decomp` ← `dds-sparse`, `dds-decomp`,
-`dds-dynamics` and `dds-control` ← `dds-sysid`, `dds-core` ← `dds-control` ← `dds-mlc`, and `dds-core` ←
-`dds-dynamics` ← `dds-spectral` (the spectral PDEs implement `Dynamics`) ← `dds-rom`; everything
-else depends only on `dds-core`; `dds` depends on all of them.
+Dependency direction: `skeg-lab-core` ← `skeg-lab-decomp` ← `skeg-lab-sparse`, `skeg-lab-decomp`,
+`skeg-lab-dynamics` and `skeg-lab-control` ← `skeg-lab-sysid`, `skeg-lab-core` ← `skeg-lab-control` ← `skeg-lab-mlc`, and `skeg-lab-core` ←
+`skeg-lab-dynamics` ← `skeg-lab-spectral` (the spectral PDEs implement `Dynamics`) ← `skeg-lab-rom`; everything
+else depends only on `skeg-lab-core`; `skeg-lab` depends on all of them.
 
 ## Setup
 
@@ -157,14 +157,14 @@ cargo run -p ch12-interp --bin condition_placement    # Figs 12.8–12.11 -> out
 cargo run -p ch12-interp --bin deim_nls               # Fig 12.16: NLS POD–DEIM ROM, Q-DEIM
 ```
 
-Examples read the book's data from the submodule (`dds_examples::data_path`).
+Examples read the book's data from the submodule (`skeg_lab_examples::data_path`).
 Without it, the Chapter 1 image examples fall back to a synthetic image.
 
 ### Errata found along the way
 
 - **Eq. 8.68 (cart-pendulum linearization)** has a sign error for the pendulum-up
   case: `∂v̇/∂θ` is `−mg/M` at both fixed points, not `b·mg/M`. This is verified by
-  numerical linearization (`dds_dynamics::linearize`). `CartPendulum::book_linear_model`
+  numerical linearization (`skeg_lab_dynamics::linearize`). `CartPendulum::book_linear_model`
   reproduces the book; `CartPendulum::linear_model` is the exact Jacobian. The Ch 8
   examples use the book's model by default (pass `--exact` to switch). The exception
   is `lqg_cart_pendulum`: LQG designed on the book's model is unstable on the real
@@ -177,7 +177,7 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
 - **`control.balred` is continuous-time only** (python-control 0.10 hard-codes
   `dico = 'C'`). The Ch 9 notebook applies it to the discrete test system, which
   then keeps the 45 poles with Re z > 0 as "unstable" and returns an order-45 model
-  instead of the order-10 balanced truncation of Fig. 9.4. `dds-control`'s `balred`
+  instead of the order-10 balanced truncation of Fig. 9.4. `skeg-lab-control`'s `balred`
   is checked against SLICOT's AB09AD called with `dico = 'D'` instead.
 - **Fig. 9.3** says the first 10 Hankel singular values hold 92.9% of the energy;
   for the system in `DATA/testSys_ABCD.mat` it is 92.2% (confirmed independently
@@ -206,7 +206,7 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
     intercept of the penalized models.
   - Both `np.linalg.lstsq` cells stand in for MATLAB's backslash, but `lstsq` returns
     the minimum-norm (SVD) solution like `pinv`. Backslash returns the basic solution
-    from column-pivoted QR (`dds_core::linalg::backslash`).
+    from column-pivoted QR (`skeg_lab_core::linalg::backslash`).
   - The model-order sweeps in `CH04_SEC04_1` and `CH04_SEC05_1` allocate `jj + 1`
     columns but fill only `jj`, so the first model is all zeros.
   - `CH04_SEC06_1` uses `Lasso(alpha=1)` on unstandardized columns. MATLAB's `lasso`
@@ -229,7 +229,7 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
     ("To be implemented: Python version of Matlab's patternnet()").
   - Keras' `Adam` computes the bias correction `√(1 − β₂ᵗ) / (1 − β₁ᵗ)` with β₁, β₂
     rounded to float32, even for float64 models, so its first step is 6.7e-6 shorter
-    (relative) than the formula. `dds_nn::Adam` uses the exact values.
+    (relative) than the formula. `skeg_lab_nn::Adam` uses the exact values.
 - **Ch 7 notebooks**: `CH07_SEC04_Koopman` and `CH07_SEC05_HAVOK_Lorenz` stop before
   their figures: the Koopman notebook plots the analytic embedding but never fits it to
   data, and the HAVOK notebook ends after the regression (`koopman_slow_manifold` adds
@@ -251,7 +251,7 @@ Without it, the Chapter 1 image examples fall back to a synthetic image.
 - **Ch 12 (gappy POD, DEIM)**:
   - Code 12.5 (and `CH12_SEC03_1`, `CH12_SEC04_1`) loops over `n − jsense` candidate
     sensors (`n − jsense − 1` in Python) at step `jsense`, so the last free grid point
-    is never tried. `dds_interp::greedy_placement` tries all of them.
+    is never tried. `skeg_lab_interp::greedy_placement` tries all of them.
   - The text for the condition-number proxy (Sec. 12.3) prints the wrong two lines of
     code (`nall=setdiff(nall,ns)` and `P=zeros(n,1); P(ns)=1;`). The change is
     `con = 2*sum(diag(M2)) - sum(M2(:))` with `argmax`, as in the notebook.
@@ -365,10 +365,10 @@ agree to rounding:
 - The CART trees have the same node sizes and impurities to 1e-14. Their thresholds
   agree to 3e-8, because scikit-learn rounds the data to float32.
 - LDA and QDA agree to 1e-15 after rescaling the covariance normalization:
-  scikit-learn uses 1/n, MATLAB and `dds-classify` use 1/(n − K).
+  scikit-learn uses 1/n, MATLAB and `skeg-lab-classify` use 1/(n − K).
 
 Random forests can only agree statistically. Their 10-fold accuracies are 0.931
-(dds) and 0.930 (scikit-learn). The census importances differ by up to 0.013.
+(skeg-lab) and 0.930 (scikit-learn). The census importances differ by up to 0.013.
 `py/ch06_nn_reference.py` fixes everything random (weights, inputs, targets) for three
 small networks: dense tanh/logistic/softmax with cross-entropy, dense ReLU/radbas/linear
 with MSE, and conv–ReLU–max-pool–softmax. Forward passes, losses and backpropagated
@@ -412,15 +412,15 @@ the second edition. They convert images with `np.mean(A, -1)`; use
 
 ```toml
 [dependencies]
-dds = { path = "../DDSci-Eng/crates/dds" }
+skeg-lab = { path = "../DDSci-Eng/crates/skeg-lab" }
 # or pick modules:
-dds = { path = "../DDSci-Eng/crates/dds", default-features = false, features = ["control", "dynamics"] }
+skeg-lab = { path = "../DDSci-Eng/crates/skeg-lab", default-features = false, features = ["control", "dynamics"] }
 # or depend on one crate directly:
-dds-decomp = { path = "../DDSci-Eng/crates/dds-decomp" }
+skeg-lab-decomp = { path = "../DDSci-Eng/crates/skeg-lab-decomp" }
 ```
 
 ```rust
-use dds::prelude::*;
+use skeg_lab::prelude::*;
 
 let x = Mat::from_fn(100, 50, |i, j| ((i * j) as f64).sin());
 let svd = Svd::new(x.as_ref())?;
@@ -429,24 +429,24 @@ let x10 = svd.reconstruct(10);
 
 ## Conventions
 
-- `Mat` is `faer::Mat<f64>` (column-major). `dds::faer` re-exports the exact faer version.
+- `Mat` is `faer::Mat<f64>` (column-major). `skeg_lab::faer` re-exports the exact faer version.
 - Snapshot/data matrices store **states as columns** (DMD, SINDy, POD), except `Pca`
-  and `dds-classify`, which take **observations as rows** like the book's PCA and
+  and `skeg-lab-classify`, which take **observations as rows** like the book's PCA and
   classification sections (and scikit-learn).
 - Images load as grayscale matrices in `[0, 1]`, with pixel `(row, col)` at entry `(row, col)`.
-- Library crates return `dds_core::Result`; examples use `anyhow`.
+- Library crates return `skeg_lab_core::Result`; examples use `anyhow`.
 - `grid::arange` uses NumPy's fill rule, so grids match the notebooks bit for bit.
 - Generic numerics used by more than one chapter (interpolation, statistics, matrix
-  helpers) go in `dds-core`; `examples/common` is only for running the examples
+  helpers) go in `skeg-lab-core`; `examples/common` is only for running the examples
   (paths, dataset loaders, timing).
 - Dependencies are pinned to a minor version in the root `Cargo.toml`, because
   most of them are pre-1.0 and break on minor bumps.
 
 ## Adding a chapter
 
-1. Put reusable algorithms in the matching `crates/dds-*` crate, with unit tests.
+1. Put reusable algorithms in the matching `crates/skeg-lab-*` crate, with unit tests.
 2. Create `examples/chNN-topic/` (copy `ch01-svd/Cargo.toml`), one binary per figure in `src/bin/`.
-3. Write figures to `dds_examples::output_path("chNN", "name.png")`.
+3. Write figures to `skeg_lab_examples::output_path("chNN", "name.png")`.
 4. Optional: add `py/chNN_*_reference.py` exporting `.npy` arrays, add it to the
    `export-ref` task in `pixi.toml`, and compare in an `#[ignore]` test.
 

@@ -26,8 +26,8 @@ use ch05_classify::{
     GREEN, MAGENTA, col, column_image, features, figure_path, hot, load_dogs_cats,
     load_dogs_cats_wavelet,
 };
-use dds::Mat;
-use dds::plot::{Figure, ImagePlot, LinePlot, Plot3d, Series, Series3d};
+use skeg_lab::Mat;
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, Plot3d, Series, Series3d};
 
 /// A `rows × cols` mosaic of images `first..` of `cd` (each `side × side`).
 fn mosaic(cd: &Mat, first: usize, rows: usize, cols: usize, side: usize) -> Mat {
@@ -109,7 +109,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     // Fig. 5.5.
-    let xbin = dds::core::grid::linspace(-0.25, 0.25, 20);
+    let xbin = skeg_lab::core::grid::linspace(-0.25, 0.25, 20);
     let mut fig = Figure::new(4, 2).panel_size(420, 220);
     for k in 0..4 {
         for (svd, what) in [(&f_raw, "raw"), (&f_wave, "wavelet")] {

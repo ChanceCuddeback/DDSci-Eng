@@ -12,8 +12,8 @@
 //! each order.
 
 use ch04_regression::{figure_path, randn, rng};
-use dds::plot::{Figure, LinePlot, Series};
-use dds::regression::{ArFit, ar_fit};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::regression::{ArFit, ar_fit};
 
 /// `T` samples of Eq. 4.48 after a burn-in, so the start-up transient is gone.
 fn simulate(t_len: usize, seed: u64) -> Vec<f64> {

@@ -31,14 +31,14 @@
 //!
 //! Run: `cargo run -p ch08-control --bin lqg_robustness [-- --book]`
 
-use dds::Mat;
-use dds::control::{Margins, StateSpace, TransferFunction, lqe, lqr, margins, peak_gain};
-use dds::core::grid::logspace;
-use dds::core::linalg::{diag, eigenvalues};
-use dds::core::{C64, MatRef};
-use dds::faer::Scale;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::{Margins, StateSpace, TransferFunction, lqe, lqr, margins, peak_gain};
+use skeg_lab::core::grid::logspace;
+use skeg_lab::core::linalg::{diag, eigenvalues};
+use skeg_lab::core::{C64, MatRef};
+use skeg_lab::faer::Scale;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 use ch08_control::{bode_panels, cart, clip_segments, figure_path, fmt_eigs};
 
@@ -211,7 +211,7 @@ fn main() -> anyhow::Result<()> {
     // Bode of L and |S|, Nyquist near −1.
     let bodes: Vec<_> = designs
         .iter()
-        .map(|d| dds::control::bode(&d.loop_tf, &omega))
+        .map(|d| skeg_lab::control::bode(&d.loop_tf, &omega))
         .collect();
     let curves: Vec<(&str, _)> = designs
         .iter()

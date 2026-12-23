@@ -8,7 +8,7 @@
 //! means of all four features are printed.
 
 use ch05_classify::{GREEN, MAGENTA, ORANGE, col, figure_path, load_iris, select};
-use dds::plot::{Figure, Plot3d, Series3d};
+use skeg_lab::plot::{Figure, Plot3d, Series3d};
 
 fn main() -> anyhow::Result<()> {
     let meas = load_iris()?;

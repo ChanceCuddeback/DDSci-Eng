@@ -11,9 +11,9 @@
 //!
 //! Run: `cargo run -p ch08-control --bin rhp_zero_root_locus`
 
-use dds::control::{TransferFunction, margins, step};
-use dds::core::grid::logspace;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::control::{TransferFunction, margins, step};
+use skeg_lab::core::grid::logspace;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 use ch08_control::figure_path;
 

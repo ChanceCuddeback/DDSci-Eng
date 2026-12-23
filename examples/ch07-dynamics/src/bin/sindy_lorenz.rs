@@ -17,11 +17,11 @@
 //! Run: `cargo run --release -p ch07-dynamics --bin sindy_lorenz`
 
 use ch07_dynamics::{figure_path, row, simulate, times};
-use dds::Mat;
-use dds::dynamics::Dynamics;
-use dds::dynamics::systems::Lorenz;
-use dds::plot::{Figure, LinePlot, Plot3d, Series, Series3d};
-use dds::sysid::{Sindy, central_difference4, term_names};
+use skeg_lab::Mat;
+use skeg_lab::dynamics::Dynamics;
+use skeg_lab::dynamics::systems::Lorenz;
+use skeg_lab::plot::{Figure, LinePlot, Plot3d, Series, Series3d};
+use skeg_lab::sysid::{Sindy, central_difference4, term_names};
 
 const VARS: [&str; 3] = ["x", "y", "z"];
 

@@ -8,9 +8,9 @@
 //!
 //! Run: `cargo run -p ch08-control --bin sensor_selection`
 
-use dds::Mat;
-use dds::control::{StateSpace, gram_obsv, obsv};
-use dds::core::linalg::{log_abs_det, rank};
+use skeg_lab::Mat;
+use skeg_lab::control::{StateSpace, gram_obsv, obsv};
+use skeg_lab::core::linalg::{log_abs_det, rank};
 
 use ch08_control::linear_model;
 

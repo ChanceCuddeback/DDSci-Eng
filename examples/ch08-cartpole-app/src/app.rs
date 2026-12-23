@@ -3,14 +3,14 @@
 use std::f64::consts::PI;
 use std::fmt::Write as _;
 
-use dds::Mat;
-use dds::core::C64;
-use dds::core::linalg::eigenvalues;
-use dds::dynamics::systems::CartPendulum;
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Key, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2,
 };
 use egui_plot::{Legend, Line, LineStyle, MarkerShape, Plot, PlotPoints, Points, VLine};
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::core::linalg::eigenvalues;
+use skeg_lab::dynamics::systems::CartPendulum;
 
 use crate::design::{Estimator, KalmanWeights, LqrWeights, Model, Regulator};
 use crate::sim::{Controller, Environment, Mode, Simulation, wrap_angle};

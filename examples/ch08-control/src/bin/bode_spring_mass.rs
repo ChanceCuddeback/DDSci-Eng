@@ -6,10 +6,10 @@
 //!
 //! Run: `cargo run -p ch08-control --bin bode_spring_mass`
 
-use dds::Mat;
-use dds::control::{StateSpace, TransferFunction, bode, hinf_norm, impulse, peak_gain, step};
-use dds::core::grid::logspace;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::{StateSpace, TransferFunction, bode, hinf_norm, impulse, peak_gain, step};
+use skeg_lab::core::grid::logspace;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 use ch08_control::{bode_panels, figure_path, fmt_eigs, fmt_mat};
 

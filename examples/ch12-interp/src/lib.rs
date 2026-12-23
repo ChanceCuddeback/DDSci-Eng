@@ -5,17 +5,17 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use dds::core::C64;
-use dds::core::stats::trapezoid_weights;
-use dds::faer;
-use dds::interp::{GappyFit, gappy_fit};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Colormap, ImagePlot, LinePlot, Series};
-use dds::spectral::derivative::SpectralGrid;
-use dds::{Mat, MatRef};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rustfft::{Fft, FftPlanner};
+use skeg_lab::core::C64;
+use skeg_lab::core::stats::trapezoid_weights;
+use skeg_lab::faer;
+use skeg_lab::interp::{GappyFit, gappy_fit};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Colormap, ImagePlot, LinePlot, Series};
+use skeg_lab::spectral::derivative::SpectralGrid;
+use skeg_lab::{Mat, MatRef};
 
 /// Complex matrix (NLS snapshots).
 pub type CMat = faer::Mat<C64>;
@@ -25,7 +25,7 @@ pub const MODES: usize = 10;
 
 /// `output/ch12/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch12", name)
+    skeg_lab_examples::output_path("ch12", name)
 }
 
 /// Seeded RNG, so every run draws the same random sensors.
@@ -39,7 +39,7 @@ pub fn rng(seed: u64) -> StdRng {
 /// restricted to `[−4, 4]`. Returns `(x, Ψ)` with `Ψ` of size `81 × 10`.
 pub fn hermite_modes() -> (Vec<f64>, Mat) {
     let length = 20.0;
-    let x2 = dds::core::grid::arange(-10.0, 10.0, 0.1);
+    let x2 = skeg_lab::core::grid::arange(-10.0, 10.0, 0.1);
     let n = x2.len();
     let grid = SpectralGrid::new(n, length);
     let ye: Vec<f64> = x2.iter().map(|x| (-x * x).exp()).collect();
@@ -168,7 +168,7 @@ impl Nls {
     pub fn new(n: usize, length: f64) -> Self {
         let mut planner = FftPlanner::new();
         Self {
-            k: dds::spectral::derivative::wavenumbers(n, length),
+            k: skeg_lab::spectral::derivative::wavenumbers(n, length),
             forward: planner.plan_fft_forward(n),
             inverse: planner.plan_fft_inverse(n),
         }
@@ -327,8 +327,8 @@ impl NlsSetup {
     /// The book's parameters.
     pub fn book() -> Self {
         let (length, n) = (40.0, 256);
-        let x = dds::core::grid::linspace(-length / 2.0, length / 2.0, n + 1)[..n].to_vec();
-        let t = dds::core::grid::linspace(0.0, 2.0 * PI, 61);
+        let x = skeg_lab::core::grid::linspace(-length / 2.0, length / 2.0, n + 1)[..n].to_vec();
+        let t = skeg_lab::core::grid::linspace(0.0, 2.0 * PI, 61);
         let u0 = x.iter().map(|&s| C64::new(2.0 / s.cosh(), 0.0)).collect();
         Self {
             x,
@@ -360,8 +360,8 @@ pub struct DeimRom {
 /// # Errors
 ///
 /// If an SVD fails or the DEIM matrix is singular.
-pub fn deim_rom(setup: &NlsSetup, r: usize, substeps: usize) -> dds::Result<DeimRom> {
-    use dds::interp::{DeimInterpolant, deim, select_rows};
+pub fn deim_rom(setup: &NlsSetup, r: usize, substeps: usize) -> skeg_lab::Result<DeimRom> {
+    use skeg_lab::interp::{DeimInterpolant, deim, select_rows};
     let x_full = setup.solver.solve(&setup.u0, &setup.t, substeps);
     let psi = x_full.thin_svd()?.U().subcols(0, r).to_owned();
     let nl = CMat::from_fn(x_full.nrows(), x_full.ncols(), |i, j| {
@@ -432,8 +432,8 @@ pub fn histogram_bars(values: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
     } else {
         (lo - 0.5, lo + 0.5)
     };
-    let edges = dds::core::grid::linspace(lo, hi, bins + 1);
-    let counts = dds::core::stats::histogram(values.iter().copied(), &edges);
+    let edges = skeg_lab::core::grid::linspace(lo, hi, bins + 1);
+    let counts = skeg_lab::core::stats::histogram(values.iter().copied(), &edges);
     let centers = edges.windows(2).map(|w| 0.5 * (w[0] + w[1])).collect();
     (centers, counts)
 }
@@ -456,7 +456,7 @@ pub fn bars_with_errors(labels: &[f64], mean: &[f64], spread: &[f64]) -> LinePlo
 
 /// Mean and (population) variance, `np.mean` and `np.var`.
 pub fn mean_var(v: &[f64]) -> (f64, f64) {
-    let m = dds::core::stats::mean(v.iter().copied());
+    let m = skeg_lab::core::stats::mean(v.iter().copied());
     let var = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64;
     (m, var)
 }
@@ -489,7 +489,7 @@ mod tests {
     fn nls_soliton_is_stationary_in_modulus() {
         // u0 = sech x is the fundamental soliton: |u| stays sech x, u = sech x · e^{it/2}.
         let nls = Nls::new(256, 40.0);
-        let x = dds::core::grid::linspace(-20.0, 20.0, 257)[..256].to_vec();
+        let x = skeg_lab::core::grid::linspace(-20.0, 20.0, 257)[..256].to_vec();
         let u0: Vec<C64> = x.iter().map(|&s| C64::new(1.0 / s.cosh(), 0.0)).collect();
         let u = nls.solve(&u0, &[0.0, 1.0], 200);
         for (i, &s) in x.iter().enumerate() {
