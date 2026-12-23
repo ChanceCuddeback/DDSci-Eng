@@ -704,34 +704,7 @@ pub struct Kalman<T, const N: usize, P, S: SensorModel<T, N>> {
     gate: Option<T>,
 }
 
-impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N, P, S> {
-    /// `start` is what you know at the time of the first reading.
-    pub fn new(motion: P, sensors: S, start: Estimate<T, N>) -> Self {
-        Self {
-            motion,
-            sensors,
-            estimate: start,
-            shared: S::Shared::default(),
-            gate: None,
-        }
-    }
-
-    /// Ignores readings that are too far off to be noise, such as glitches.
-    ///
-    /// `sigmas` sets how far. A good reading is rejected about 1 time in 740 at 3, and 1
-    /// in 30 000 at 4.
-    ///
-    /// A gate cannot tell a bad sensor from a filter that is wrong itself. While readings
-    /// are being rejected the uncertainty keeps growing, so the filter does open up again,
-    /// but slowly: when it is off by `e`, only once the variance reaches about
-    /// `(e / sigmas)²`. If you see a long run of rejections in [`Verdict::accepted`] and
-    /// cannot wait, start a new filter. Without motion noise it never opens up.
-    #[must_use]
-    pub const fn with_gate(mut self, sigmas: T) -> Self {
-        self.gate = Some(sigmas);
-        self
-    }
-
+impl<T: Real, const N: usize, P, S: SensorModel<T, N>> Kalman<T, N, P, S> {
     /// The estimate after the last reading.
     pub const fn estimate(&self) -> &Estimate<T, N> {
         &self.estimate
@@ -758,6 +731,35 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
     pub fn restore(&mut self, estimate: Estimate<T, N>, shared: S::Shared) {
         self.estimate = estimate;
         self.shared = shared;
+    }
+}
+
+impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N, P, S> {
+    /// `start` is what you know at the time of the first reading.
+    pub fn new(motion: P, sensors: S, start: Estimate<T, N>) -> Self {
+        Self {
+            motion,
+            sensors,
+            estimate: start,
+            shared: S::Shared::default(),
+            gate: None,
+        }
+    }
+
+    /// Ignores readings that are too far off to be noise, such as glitches.
+    ///
+    /// `sigmas` sets how far. A good reading is rejected about 1 time in 740 at 3, and 1
+    /// in 30 000 at 4.
+    ///
+    /// A gate cannot tell a bad sensor from a filter that is wrong itself. While readings
+    /// are being rejected the uncertainty keeps growing, so the filter does open up again,
+    /// but slowly: when it is off by `e`, only once the variance reaches about
+    /// `(e / sigmas)²`. If you see a long run of rejections in [`Verdict::accepted`] and
+    /// cannot wait, start a new filter. Without motion noise it never opens up.
+    #[must_use]
+    pub const fn with_gate(mut self, sigmas: T) -> Self {
+        self.gate = Some(sigmas);
+        self
     }
 
     /// The estimate `dt` seconds after the last reading, without any new one.
