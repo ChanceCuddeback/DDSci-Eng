@@ -84,6 +84,8 @@ examples/
                   bode_spring_mass, sensitivity, plant_inversion, rhp_zero_root_locus,
                   lqg_robustness (8.8)
   ch08-cartpole-app/  interactive egui app: tune LQR/LQG, noise, sensors, plant mismatch live
+  ch08-pole-zero-app/  interactive egui app: drag poles and zeros; step, root locus, Bode and
+                  margins update live; presets and challenges (8.1, 8.8)
   ch09-balanced/  gramian_ellipses, balanced_truncation, era_okid, okid_impulse
   ch10-data-driven-control/  ga_pid (10.2); esc_static, esc_rhp_zero (10.3)
   ch11-rom/       fourier_gaussian (11.1); harmonic_oscillator (11.2); soliton_rom (11.3);
@@ -142,6 +144,7 @@ cargo run -p ch08-control --bin lqg_cart_pendulum -- --no-disturbance
 cargo run -p ch08-control --bin bode_spring_mass      # Figs 8.23–8.25, ss2tf/tf2ss
 cargo run -p ch08-control --bin lqg_robustness        # Doyle 1978: LQR vs LQG margins
 cargo run -p ch08-cartpole-app --release          # interactive cart-pendulum (egui)
+cargo run -p ch08-pole-zero-app --release         # pole-zero playground (egui)
 cargo run -p ch09-balanced --bin balanced_truncation  # Figs 9.3–9.4 -> output/ch09/*.png
 cargo run -p ch09-balanced --bin era_okid             # Figs 9.6–9.7
 cargo run -p ch10-data-driven-control --bin ga_pid       # Figs 10.11–10.15 -> output/ch10/*.png
