@@ -429,11 +429,11 @@ the second edition. They convert images with `np.mean(A, -1)`; use
 
 ```toml
 [dependencies]
-skeg-lab = { path = "../DDSci-Eng/crates/skeg-lab" }
+skeg-lab = { path = "../Skeg/crates/skeg-lab" }
 # or pick modules:
-skeg-lab = { path = "../DDSci-Eng/crates/skeg-lab", default-features = false, features = ["control", "dynamics"] }
+skeg-lab = { path = "../Skeg/crates/skeg-lab", default-features = false, features = ["control", "dynamics"] }
 # or depend on one crate directly:
-skeg-lab-decomp = { path = "../DDSci-Eng/crates/skeg-lab-decomp" }
+skeg-lab-decomp = { path = "../Skeg/crates/skeg-lab-decomp" }
 ```
 
 ```rust
