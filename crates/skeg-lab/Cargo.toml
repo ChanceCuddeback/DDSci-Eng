@@ -3,11 +3,14 @@ name = "skeg-lab"
 description = "Data-driven science and engineering toolkit: decompositions, Fourier and wavelet analysis, sparsity, regression and model selection, clustering and classification, dynamics, control, system identification, reduced-order models, interpolation for parametric ROMs, plotting"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# `skeg` needs this. The other crates keep the version of the workspace.
+rust-version = "1.89"
 license.workspace = true
 
 [features]
-default = ["decomp", "spectral", "sparse", "regression", "classify", "dynamics", "control", "sysid", "mlc", "rom", "interp", "nn", "plot"]
+default = ["chip", "decomp", "spectral", "sparse", "regression", "classify", "dynamics", "control", "sysid", "mlc", "rom", "interp", "nn", "plot"]
+# Hands over designs to `skeg`, which runs on small chips.
+chip = ["dep:skeg", "sysid"]
 decomp = ["dep:skeg-lab-decomp"]
 spectral = ["dep:skeg-lab-spectral"]
 sparse = ["dep:skeg-lab-sparse"]
@@ -23,6 +26,7 @@ interp = ["dep:skeg-lab-interp"]
 plot = ["dep:skeg-lab-plot"]
 
 [dependencies]
+skeg = { workspace = true, optional = true }
 skeg-lab-core.workspace = true
 skeg-lab-decomp = { workspace = true, optional = true }
 skeg-lab-spectral = { workspace = true, optional = true }

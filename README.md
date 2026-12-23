@@ -1,4 +1,19 @@
-# skeg-lab: Data-Driven Science & Engineering in Rust
+# skeg: control and estimation in Rust
+
+Two libraries that belong together:
+
+- **[`skeg`](crates/skeg)** runs on small chips: PID, LQR, LQG, Kalman filters, digital filters. No
+  `std`, no heap, on `nalgebra` with fixed sizes.
+- **`skeg-lab`** runs on a computer and has no limits: everything below, on `faer`. It designs what
+  `skeg` runs (`skeg_lab::chip` hands it over), and checks that `skeg` computes the right thing.
+
+If it reacts to a measurement in real time, it belongs into `skeg`. If it needs a data set, it belongs
+into `skeg-lab`. How data gets from a sensor to a controller is up to a middleware, such as
+[Surf](https://github.com/ChanceCuddeback/Surf).
+
+The rest of this page is about `skeg-lab`.
+
+# skeg-lab: Data-Driven Science & Engineering
 
 Working through Brunton & Kutz, *Data-Driven Science and Engineering*, as a
 reusable Rust library plus one example package per chapter.
@@ -7,6 +22,7 @@ reusable Rust library plus one example package per chapter.
 
 ```
 crates/
+  skeg/                 what runs on chips, see its own README
   skeg-lab/             umbrella crate: re-exports everything behind Cargo features
   skeg-lab-core/        Mat type (faer), errors, grids (linspace/logspace), image + .mat I/O,
                         expm/solve/inv/pinv/rank/cond, MATLAB backslash (basic solution from
@@ -110,7 +126,8 @@ else depends only on `skeg-lab-core`; `skeg-lab` depends on all of them.
 ## Setup
 
 ```sh
-git clone --recurse-submodules <this repo>     # or: git submodule update --init
+git clone <this repo>
+git submodule update --init --checkout         # the book's notebooks and data (optional)
 pixi install                                   # Python env for notebooks (optional)
 ```
 

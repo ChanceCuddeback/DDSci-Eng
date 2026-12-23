@@ -18,6 +18,10 @@
         "required_status_checks": [
           { "context": "fmt", "integration_id": 15368 },
           { "context": "clippy", "integration_id": 15368 },
-          { "context": "test", "integration_id": 15368 } ] } }
+          { "context": "test", "integration_id": 15368 },
+          { "context": "embedded (thumbv6m-none-eabi)", "integration_id": 15368 },
+          { "context": "embedded (thumbv7em-none-eabihf)", "integration_id": 15368 },
+          { "context": "embedded (thumbv8m.main-none-eabihf)", "integration_id": 15368 },
+          { "context": "embedded (riscv32imac-unknown-none-elf)", "integration_id": 15368 } ] } }
   ]
 }

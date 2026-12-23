@@ -17,12 +17,16 @@
 //! | `rom` | `skeg-lab-rom` | 11: POD, Galerkin reduced-order models, symmetry alignment |
 //! | `interp` | `skeg-lab-interp` | 12: gappy POD, sensor selection, DEIM / Q-DEIM |
 //! | `plot` | `skeg-lab-plot` | figures |
+//! | `chip` | [`skeg`](https://github.com/ChanceCuddeback/DDSci-Eng/tree/main/crates/skeg) | hands designs over to code for small chips |
 //!
 //! In another project:
 //! ```toml
 //! [dependencies]
 //! skeg-lab = { path = "../DDSci-Eng/crates/skeg-lab", default-features = false, features = ["decomp", "plot"] }
 //! ```
+
+#[cfg(feature = "chip")]
+pub mod chip;
 
 pub use skeg_lab_core as core;
 pub use skeg_lab_core::{Error, Mat, MatRef, Result, faer};

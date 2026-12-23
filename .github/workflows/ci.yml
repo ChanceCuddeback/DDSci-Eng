@@ -40,6 +40,7 @@ jobs:
         with:
           rustflags: ""
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p skeg --all-targets --features serde,defmt,postcard-schema -- -D warnings
       - run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
@@ -55,3 +56,28 @@ jobs:
         with:
           rustflags: ""
       - run: cargo test --workspace
+      - run: cargo test -p skeg --features serde,defmt,postcard-schema
+      - run: cargo test -p skeg --no-default-features
+
+  # Proves that `skeg` builds without `std`, for real chips. The names are those that Surf uses.
+  embedded:
+    name: embedded (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - thumbv6m-none-eabi # Cortex-M0, RP2040
+          - thumbv7em-none-eabihf # Cortex-M4F, STM32F4, nRF52
+          - thumbv8m.main-none-eabihf # Cortex-M33, RP2350
+          - riscv32imac-unknown-none-elf # ESP32-C6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          rustflags: ""
+      # For the version in rust-toolchain.toml.
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release -p skeg --target ${{ matrix.target }}
+      - run: cargo build --release -p skeg --target ${{ matrix.target }} --features serde,defmt,postcard-schema
+      - run: cargo build --release -p skeg --target ${{ matrix.target }} --no-default-features

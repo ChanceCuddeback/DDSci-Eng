@@ -9,7 +9,7 @@ license.workspace = true
 [dependencies]
 skeg-lab-core.workspace = true
 plotters.workspace = true
-thiserror.workspace = true
+thiserror = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

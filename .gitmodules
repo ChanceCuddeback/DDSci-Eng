@@ -2,3 +2,5 @@
 	path = reference/databook_python
 	url = https://github.com/dynamicslab/databook_python.git
 	shallow = true
+	# Cargo would download it for everyone who depends on a crate in here. See the README.
+	update = none

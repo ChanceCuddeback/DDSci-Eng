@@ -178,6 +178,11 @@ impl Sindy {
         }
     }
 
+    /// The powers of the states in each library term, in the order of the rows of `xi`.
+    pub fn exponents(&self) -> &[Vec<usize>] {
+        &self.exponents
+    }
+
     /// Number of nonzero coefficients.
     pub fn nnz(&self) -> usize {
         (0..self.xi.ncols())
