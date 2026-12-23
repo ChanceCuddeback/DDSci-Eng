@@ -2,6 +2,8 @@
 #![no_std]
 
 #[cfg(feature = "nalgebra")]
+pub mod attitude;
+#[cfg(feature = "nalgebra")]
 pub mod design;
 mod either;
 mod elapsed;
@@ -12,12 +14,16 @@ pub mod filter;
 #[cfg(feature = "nalgebra")]
 pub mod health;
 #[cfg(feature = "nalgebra")]
+pub mod imu;
+#[cfg(feature = "nalgebra")]
 pub mod kalman;
 pub mod pid;
 #[cfg(feature = "nalgebra")]
 pub mod polynomial;
 #[cfg(feature = "nalgebra")]
 pub mod real;
+#[cfg(all(feature = "nalgebra", feature = "postcard-schema"))]
+mod schema;
 #[cfg(feature = "nalgebra")]
 pub mod seek;
 #[cfg(feature = "nalgebra")]

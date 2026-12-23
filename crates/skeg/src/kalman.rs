@@ -67,7 +67,8 @@
 //! level that the timing allows. (This is known as a Schmidt-Kalman filter.) It costs
 //! extra work only for readings that state an error.
 //!
-//! The state is a plain vector. Orientation in 3D does not fit in one.
+//! The state is a plain vector. Orientation in 3D does not fit in one. There is
+//! [`AttitudeFilter`](crate::attitude::AttitudeFilter) for that.
 
 use nalgebra::{RowSVector, SMatrix, SVector};
 use num_traits::float::FloatCore;
@@ -565,7 +566,7 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
 
 /// The surprise that `values` Gaussian numbers exceed as rarely as one Gaussian number
 /// exceeds `sigmas` on one side (Wilson and Hilferty's approximation).
-pub fn limit<T: Real>(sigmas: T, values: usize) -> T {
+pub(crate) fn limit<T: Real>(sigmas: T, values: usize) -> T {
     let n = real::<T>(values as f64);
     let spread = real::<T>(2.0 / 9.0) / n;
     let root = T::one() - spread + sigmas * nalgebra::ComplexField::sqrt(spread);
@@ -826,16 +827,7 @@ mod schema {
     };
 
     use super::{Estimate, Fused, Verdict};
-
-    /// Only stands in for a column.
-    struct Numbers<T, const N: usize>(core::marker::PhantomData<[T; N]>);
-
-    impl<T: Schema, const N: usize> Schema for Numbers<T, N> {
-        const SCHEMA: &'static NamedType = &NamedType {
-            name: "Vector",
-            ty: &DataModelType::Tuple(&[T::SCHEMA; N]),
-        };
-    }
+    use crate::schema::Numbers;
 
     impl<T: Schema, const N: usize> Schema for Estimate<T, N> {
         const SCHEMA: &'static NamedType = &NamedType {

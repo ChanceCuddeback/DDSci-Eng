@@ -40,9 +40,15 @@ designs over.
 - **The filter learns the command after the limit.** Otherwise, it would believe in a force that the motor
   never had.
 
+- **Clock synchronization stays in Surf.** It estimates too, but what it estimates is the timestamps
+  themselves. Nothing without a clock could use it. The same goes for smoothing by timestamp
+  (`LowPass`, rolling windows), and for the checks that watch riders.
+- **Time at rest counts in whole microseconds.** The motion sensor code has to know when something has been
+  still for half a second. Sums of small steps in `f32` miss that by one reading now and then, and then a
+  chip and a computer would disagree.
+
 ## Later
 
-- The attitude filter and the calibration of motion sensors are estimation as well, and still in Surf.
 - A bias for each sensor as part of the filter.
 - Model predictive control, for limits that a controller has to plan around.
 - Measurements on a real chip.

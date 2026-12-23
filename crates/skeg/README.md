@@ -26,6 +26,8 @@ assert_eq!(heater.step(&reading, Elapsed::START), Some(20.0));
 | `feedback` | state feedback (LQR) and LQG | you have a model |
 | `kalman` | Kalman filter for several sensors at different rates, extended for nonlinear models, aware of your commands | you want to know what you cannot measure directly |
 | `ukf` | unscented Kalman filter | the model is strongly curved, or you do not want to work out its derivatives |
+| `attitude` | which way is up, from a gyroscope and an accelerometer | something turns, and you want to know how it is held |
+| `imu` | finds and corrects the errors of a motion sensor | before `attitude`, with a cheap sensor |
 | `health` | notices sensors that drift, scatter or freeze | you run a `kalman` filter |
 | `filter` | Butterworth filters | readings come at a fixed rate, and a delay is fine |
 | `seek` | extremum seeking | you can measure how good it is, but not why |
@@ -54,6 +56,7 @@ right.
 | `serde` | save and restore what filters and controllers remember |
 | `defmt` | `defmt::Format` for the data types |
 | `postcard-schema` | describes the data types to a viewer |
+| `bytes` | turns a calibration into bytes for flash, and back |
 
 ## How it is tested
 

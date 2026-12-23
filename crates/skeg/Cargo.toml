@@ -14,16 +14,20 @@ categories = ["embedded", "no-std", "no-std::no-alloc", "science::robotics"]
 [features]
 default = ["nalgebra"]
 # Everything but `Pid` and a few small types needs matrices.
-nalgebra = ["dep:nalgebra"]
+nalgebra = ["dep:heapless", "dep:nalgebra"]
 # Save and restore what filters and controllers remember.
-serde = ["dep:serde", "nalgebra?/serde-serialize-no-std"]
+serde = ["dep:serde", "heapless?/serde", "nalgebra?/serde-serialize-no-std"]
 # `defmt::Format` for the public data types.
 defmt = ["dep:defmt"]
 # Describes the data types to a viewer.
 postcard-schema = ["dep:postcard-schema"]
+# Turns a calibration into bytes for flash or a file, and back.
+bytes = ["dep:crc"]
 
 [dependencies]
+crc = { version = "3", optional = true }
 defmt = { version = "1", optional = true }
+heapless = { version = "0.9", optional = true }
 nalgebra = { workspace = true, optional = true }
 num-traits.workspace = true
 postcard-schema = { version = "0.2.6", features = ["derive"], optional = true }
