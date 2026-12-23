@@ -1,11 +1,11 @@
 //! Shared helpers for the Chapter 7 examples.
 
-use dds::Mat;
-use dds::dynamics::{Dynamics, rk4};
+use skeg_lab::Mat;
+use skeg_lab::dynamics::{Dynamics, rk4};
 
 /// `output/ch07/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch07", name)
+    skeg_lab_examples::output_path("ch07", name)
 }
 
 /// `samples` states of `sys` spaced `dt` apart, starting at `x0`, integrated by RK4

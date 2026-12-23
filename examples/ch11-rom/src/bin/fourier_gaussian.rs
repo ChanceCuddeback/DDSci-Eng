@@ -16,9 +16,9 @@
 //! Run: `cargo run -p ch11-rom --bin fourier_gaussian`
 
 use ch11_rom::{figure_path, fourier_truncate, periodic_grid};
-use dds::plot::plotters::style::{BLACK, BLUE, RED, RGBColor};
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::{fft, fftshift};
+use skeg_lab::plot::plotters::style::{BLACK, BLUE, RED, RGBColor};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::{fft, fftshift};
 
 fn main() -> anyhow::Result<()> {
     let (length, n) = (20.0, 80);

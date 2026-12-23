@@ -7,14 +7,14 @@
 //! on its own.
 
 use ch12_interp::{CMat, NlsSetup, deim_rom, hermite_modes, l2_error};
-use dds::Mat;
-use dds::core::C64;
-use dds::core::stats::trapezoid_weights;
-use dds::interp::{
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::core::stats::trapezoid_weights;
+use skeg_lab::interp::{
     Criterion, candidate_scores, gappy_fit, gappy_matrix, greedy_placement, local_extrema,
     mask_to_indices, mode_maxima, qdeim,
 };
-use dds_examples::reference_array;
+use skeg_lab_examples::reference_array;
 
 fn reference(name: &str) -> Mat {
     let (shape, data) = reference_array(name);
@@ -56,7 +56,7 @@ fn assert_close(name: &str, got: &[f64], want: &[f64], tol: f64) {
 }
 
 fn entries(m: &Mat) -> Vec<f64> {
-    dds::core::linalg::entries(m.as_ref()).collect()
+    skeg_lab::core::linalg::entries(m.as_ref()).collect()
 }
 
 #[test]

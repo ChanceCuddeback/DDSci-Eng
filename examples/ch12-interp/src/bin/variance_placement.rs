@@ -32,11 +32,11 @@ use ch12_interp::{
     GRAY, book_gappy, figure_path, hermite_modes, hot, index_axis, l2_error, randsample, rng,
     sensor_image, test_function,
 };
-use dds::Mat;
-use dds::core::stats::trapezoid_weights;
-use dds::interp::{Criterion, greedy_placement, local_extrema, mode_maxima, mode_minima};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::core::stats::trapezoid_weights;
+use skeg_lab::interp::{Criterion, greedy_placement, local_extrema, mode_maxima, mode_minima};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, Series};
 
 /// Relative tolerance for ties between mirror-image extrema (see the module docs).
 const RTOL: f64 = 1e-4;

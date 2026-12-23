@@ -6,9 +6,9 @@
 //! Run: `cargo run --release -p ch07-dynamics --bin lorenz`
 
 use ch07_dynamics::{figure_path, row, simulate};
-use dds::dynamics::systems::Lorenz;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, Plot3d, Series3d};
+use skeg_lab::dynamics::systems::Lorenz;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, Plot3d, Series3d};
 
 fn main() -> anyhow::Result<()> {
     let x0 = [0.0, 1.0, 20.0];

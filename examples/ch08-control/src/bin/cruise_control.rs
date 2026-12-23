@@ -13,8 +13,8 @@
 
 use std::f64::consts::PI;
 
-use dds::core::grid::arange;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 use ch08_control::figure_path;
 

@@ -7,12 +7,12 @@
 //! Run: `cargo run -p ch03-sparsity --bin robust_regression`
 
 use ch03_sparsity::{figure_path, randn, rng};
-use dds::Mat;
-use dds::core::grid::arange;
-use dds::core::linalg::solve_lstsq;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
-use dds::sparse::{AdmmOptions, l1_regression};
 use rand::RngExt;
+use skeg_lab::Mat;
+use skeg_lab::core::grid::arange;
+use skeg_lab::core::linalg::solve_lstsq;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::sparse::{AdmmOptions, l1_regression};
 
 fn slope_ls(x: &[f64], b: &[f64]) -> f64 {
     let a = Mat::from_fn(x.len(), 1, |i, _| x[i]);
@@ -57,7 +57,7 @@ fn main() -> anyhow::Result<()> {
         .series(
             Series::line(&grid, &line(a_true))
                 .dashed()
-                .color(dds::plot::plotters::style::BLACK)
+                .color(skeg_lab::plot::plotters::style::BLACK)
                 .label("L2, no outlier"),
         )
         .series(

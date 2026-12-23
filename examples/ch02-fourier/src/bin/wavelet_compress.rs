@@ -4,9 +4,9 @@
 //! Run: `cargo run -p ch02-fourier --bin wavelet_compress`
 
 use ch02_fourier::{figure_path, load_dog};
-use dds::core::linalg::relative_error;
-use dds::plot::{Figure, ImagePlot};
-use dds::spectral::{fft2, fft2_compress_spectrum, haar_wavedec2};
+use skeg_lab::core::linalg::relative_error;
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::spectral::{fft2, fft2_compress_spectrum, haar_wavedec2};
 
 fn main() -> anyhow::Result<()> {
     let b = load_dog()?;

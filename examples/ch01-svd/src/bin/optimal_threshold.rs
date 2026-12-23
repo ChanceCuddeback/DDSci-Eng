@@ -5,14 +5,14 @@
 //!
 //! Run: `cargo run -p ch01-svd --bin optimal_threshold`
 
-use dds::Mat;
-use dds::core::grid::arange;
-use dds::core::linalg::{max_abs, relative_error};
-use dds::decomp::{Svd, optimal_rank, optimal_threshold};
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
-use dds_examples::output_path;
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use rand_distr::StandardNormal;
+use skeg_lab::Mat;
+use skeg_lab::core::grid::arange;
+use skeg_lab::core::linalg::{max_abs, relative_error};
+use skeg_lab::decomp::{Svd, optimal_rank, optimal_threshold};
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab_examples::output_path;
 
 fn main() -> anyhow::Result<()> {
     // Rank-2 ground truth X = U S Vᵀ built from smooth functions of t.

@@ -7,7 +7,7 @@
 //! `a ← a − δ ∂E/∂a`, `b ← b − δ ∂E/∂b`. Eq. 6.16 (and 6.21–6.22) print
 //! `a_{k+1} = a_k + δ ∂E/∂a_k`, which would *ascend* the error: the sign should be
 //! minus. The analytic gradients are checked against central finite differences and
-//! against `dds_nn`'s general backpropagation on the same two-layer network.
+//! against `skeg_lab_nn`'s general backpropagation on the same two-layer network.
 //!
 //! Then the general case (Eq. 6.20, Fig. 6.1): a 3-hidden-layer network with
 //! different activations, where backpropagation must agree with finite differences
@@ -18,11 +18,11 @@
 //! Run: `cargo run -p ch06-nn --bin backprop`
 
 use ch06_nn::figure_path;
-use dds::Mat;
-use dds::core::grid::linspace;
-use dds::nn::{Activation, Dense, Loss, Rng, Sequential, gradient_check};
-use dds::plot::plotters::style::BLACK;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::Mat;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::nn::{Activation, Dense, Loss, Rng, Sequential, gradient_check};
+use skeg_lab::plot::plotters::style::BLACK;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 /// `E(a, b) = ½ (y₀ − b a x)²` and its gradient (Eq. 6.19).
 fn error_and_grad(a: f64, b: f64, x: f64, y0: f64) -> (f64, f64, f64) {
@@ -42,7 +42,7 @@ fn main() -> anyhow::Result<()> {
     let h = 1e-6;
     let fd_a = (error_and_grad(a + h, b, x, y0).0 - error_and_grad(a - h, b, x, y0).0) / (2.0 * h);
     let fd_b = (error_and_grad(a, b + h, x, y0).0 - error_and_grad(a, b - h, x, y0).0) / (2.0 * h);
-    // The same network in dds_nn: two 1×1 dense layers with zero biases. Its MSE on
+    // The same network in skeg_lab_nn: two 1×1 dense layers with zero biases. Its MSE on
     // one sample is (y − y₀)² = 2E, so its gradients are twice Eq. 6.19's.
     let one = |w: f64| Mat::from_fn(1, 1, |_, _| w);
     let mut net = Sequential::new()
@@ -54,7 +54,7 @@ fn main() -> anyhow::Result<()> {
     println!("  Eq. 6.19:            dE/da = {ga:+.10}, dE/db = {gb:+.10}");
     println!("  finite differences:  dE/da = {fd_a:+.10}, dE/db = {fd_b:+.10}");
     println!(
-        "  dds_nn backprop / 2: dE/da = {:+.10}, dE/db = {:+.10}",
+        "  skeg_lab_nn backprop / 2: dE/da = {:+.10}, dE/db = {:+.10}",
         g[0] / 2.0,
         g[2] / 2.0
     );

@@ -3,10 +3,10 @@
 //! Run: `cargo run -p ch02-fourier --bin fft2_image`
 
 use ch02_fourier::{figure_path, load_dog};
-use dds::Mat;
-use dds::plot::{Figure, ImagePlot};
-use dds::spectral::{fft, fft2, fftshift, fftshift2, log_magnitude};
-use dds_examples::timed;
+use skeg_lab::Mat;
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::spectral::{fft, fft2, fftshift, fftshift2, log_magnitude};
+use skeg_lab_examples::timed;
 
 fn main() -> anyhow::Result<()> {
     let b = load_dog()?;

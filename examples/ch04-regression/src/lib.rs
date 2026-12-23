@@ -18,7 +18,7 @@ use rand_distr::StandardNormal;
 
 /// `output/ch04/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch04", name)
+    skeg_lab_examples::output_path("ch04", name)
 }
 
 /// Seeded RNG, so every run draws the same noise.
@@ -34,8 +34,8 @@ pub fn randn(n: usize, rng: &mut StdRng) -> Vec<f64> {
 }
 
 /// `rows × cols` matrix of uniform samples on `[0, 1)` (`np.random.rand`).
-pub fn rand_mat(rows: usize, cols: usize, rng: &mut StdRng) -> dds::Mat {
-    dds::Mat::from_fn(rows, cols, |_, _| rng.random::<f64>())
+pub fn rand_mat(rows: usize, cols: usize, rng: &mut StdRng) -> skeg_lab::Mat {
+    skeg_lab::Mat::from_fn(rows, cols, |_, _| rng.random::<f64>())
 }
 
 /// Bin centers and counts of an equal-width histogram over the data range
@@ -56,8 +56,8 @@ pub fn histogram_bars(values: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
     } else {
         (lo - 0.5, lo + 0.5)
     };
-    let edges = dds::core::grid::linspace(lo, hi, bins + 1);
-    let counts = dds::core::stats::histogram(values.iter().copied(), &edges);
+    let edges = skeg_lab::core::grid::linspace(lo, hi, bins + 1);
+    let counts = skeg_lab::core::stats::histogram(values.iter().copied(), &edges);
     let centers = edges.windows(2).map(|w| 0.5 * (w[0] + w[1])).collect();
     (centers, counts)
 }
@@ -79,14 +79,14 @@ pub fn rel_error(truth: &[f64], approx: &[f64]) -> f64 {
 /// # Panics
 ///
 /// If the SVD fails or the shapes disagree.
-pub fn pinv_fit(phi: dds::MatRef<'_>, f: &[f64]) -> Vec<f64> {
-    let fm = dds::Mat::from_fn(f.len(), 1, |i, _| f[i]);
-    let coef = dds::core::linalg::pinv(phi).expect("SVD converges") * fm;
+pub fn pinv_fit(phi: skeg_lab::MatRef<'_>, f: &[f64]) -> Vec<f64> {
+    let fm = skeg_lab::Mat::from_fn(f.len(), 1, |i, _| f[i]);
+    let coef = skeg_lab::core::linalg::pinv(phi).expect("SVD converges") * fm;
     coef.col(0).iter().copied().collect()
 }
 
 /// `Φ c` as a vector.
-pub fn apply(phi: dds::MatRef<'_>, c: &[f64]) -> Vec<f64> {
+pub fn apply(phi: skeg_lab::MatRef<'_>, c: &[f64]) -> Vec<f64> {
     (0..phi.nrows())
         .map(|i| (0..phi.ncols()).map(|j| phi[(i, j)] * c[j]).sum())
         .collect()

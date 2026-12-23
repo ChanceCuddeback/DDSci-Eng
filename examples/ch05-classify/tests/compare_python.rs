@@ -3,19 +3,19 @@
 //! Run `pixi run test-ref` (exports the arrays, then runs ignored tests).
 //!
 //! The algorithm tests feed the exported inputs (NumPy's SVD features, the seeded
-//! point clouds, the initial conditions) to `dds-classify`, so they test the
+//! point clouds, the initial conditions) to `skeg-lab-classify`, so they test the
 //! algorithms, not the random draws or the arbitrary signs of singular vectors.
 //! Deterministic algorithms must agree to rounding; random ones (forests, the
 //! census tree with its feature ties) only statistically.
 
 use ch05_classify::{features, load_census, load_dogs_cats, load_dogs_cats_wavelet, load_iris};
-use dds::Mat;
-use dds::classify::{
+use skeg_lab::Mat;
+use skeg_lab::classify::{
     CovarianceType, DecisionTree, Dendrogram, GaussianMixture, GmmOptions, KMeans, KMeansOptions,
     Kernel, Lda, Linkage, Metric, Qda, RandomForest, Svm, SvmOptions, TreeOptions,
     cross_val_accuracy, fcluster_distance, linkage, pdist, stratified_kfold,
 };
-use dds_examples::reference_array;
+use skeg_lab_examples::reference_array;
 
 fn reference(name: &str) -> Mat {
     let (shape, data) = reference_array(name);
@@ -52,7 +52,7 @@ fn assert_close(name: &str, got: &[f64], want: &[f64], tol: f64) {
 }
 
 fn entries(m: &Mat) -> Vec<f64> {
-    dds::core::linalg::entries(m.as_ref()).collect()
+    skeg_lab::core::linalg::entries(m.as_ref()).collect()
 }
 
 /// Entries in row-major order (NumPy's C order).
@@ -552,7 +552,7 @@ fn random_parts_agree_statistically() {
     let sk = reference_vec("ch05_forest_dogcat_cv");
     let theirs = sk.iter().sum::<f64>() / sk.len() as f64;
     println!(
-        "random forest 10-fold accuracy: dds {ours:.4} ({accs:.4?}), scikit-learn {theirs:.4} ({sk:.4?})"
+        "random forest 10-fold accuracy: skeg-lab {ours:.4} ({accs:.4?}), scikit-learn {theirs:.4} ({sk:.4?})"
     );
     assert!(
         (ours - theirs).abs() < 0.04,
@@ -575,7 +575,7 @@ fn random_parts_agree_statistically() {
         .zip(&want)
         .fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
     println!(
-        "census importances: dds {per_var:.4?}\n              scikit-learn {want:.4?}\n max difference {diff:.4}"
+        "census importances: skeg-lab {per_var:.4?}\n              scikit-learn {want:.4?}\n max difference {diff:.4}"
     );
     assert!(diff < 0.03, "census importances differ by {diff}");
     assert_eq!(census.x.ncols(), 28);

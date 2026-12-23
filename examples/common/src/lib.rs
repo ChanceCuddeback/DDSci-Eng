@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use dds_core::Mat;
-use dds_core::image_io;
+use skeg_lab_core::Mat;
+use skeg_lab_core::image_io;
 
 /// The workspace root, independent of the directory `cargo run` was invoked from.
 ///

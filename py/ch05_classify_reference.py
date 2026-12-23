@@ -2,7 +2,7 @@
 
 Mirrors CH05_SEC01 ... CH05_SEC08 with fixed seeds and explicit initial conditions,
 and writes output/reference/ch05_*.npy. The Rust tests feed the same inputs (the
-exported data and SVD features) to `dds-classify`, so the deterministic algorithms
+exported data and SVD features) to `skeg-lab-classify`, so the deterministic algorithms
 can be compared to rounding:
 
 * k-means: scikit-learn `KMeans(init=<the book's guesses>, n_init=1, algorithm="lloyd")`.
@@ -234,7 +234,7 @@ def tree_arrays(prefix, t):
 
 
 # The root split ties: petal length < 2.45 and petal width < 0.8 both isolate the
-# setosa exactly. scikit-learn breaks ties by its random feature order; dds-classify
+# setosa exactly. scikit-learn breaks ties by its random feature order; skeg-lab-classify
 # takes the lowest feature index, so use a seed that picks petal length (as MATLAB).
 seed = next(s for s in range(100) if tree.DecisionTreeClassifier(
     max_depth=3, random_state=s).fit(meas, species).tree_.feature[0] == 2)

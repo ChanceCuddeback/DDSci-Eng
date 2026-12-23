@@ -23,18 +23,18 @@
 //! `gradient`), as in the book. Results depend on the random subgrids
 //! (`--seed N`).
 //!
-//! A second figure compares the optimizers of `dds_nn` on a small network
+//! A second figure compares the optimizers of `skeg_lab_nn` on a small network
 //! (1–20–1, tanh) fitting `sin(3x) e^{−x²/4}`: full-batch gradient descent,
 //! mini-batch SGD (batches of 10), SGD with momentum, and Adam.
 //!
 //! Run: `cargo run --release -p ch06-nn --bin sgd_surface [-- --fixed-batch] [--seed N]`
 
 use ch06_nn::figure_path;
-use dds::Mat;
-use dds::core::grid::linspace;
-use dds::nn::{Activation, Adam, Dense, FitOptions, Loss, Optimizer, Rng, Sequential, Sgd};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, PALETTE, Plot3d, Series, Series3d};
+use skeg_lab::Mat;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::nn::{Activation, Adam, Dense, FitOptions, Loss, Optimizer, Rng, Sequential, Sgd};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Plot3d, Series, Series3d};
 
 const N: usize = 121;
 const H: f64 = 0.1;

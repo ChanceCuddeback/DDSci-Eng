@@ -4,9 +4,9 @@
 
 use std::f64::consts::TAU;
 
-use dds::control::{Band, butter};
-use dds::mlc::{Esc, Integrator, esc_static};
-use dds_examples::reference_array;
+use skeg_lab::control::{Band, butter};
+use skeg_lab::mlc::{Esc, Integrator, esc_static};
+use skeg_lab_examples::reference_array;
 
 use ch10_data_driven_control::{pid_cost, pid_is_stable, pid_response};
 
@@ -54,7 +54,7 @@ fn butterworth_matches_scipy() {
 
 /// The notebooks' loop: 1st-order Butterworth high-pass at 2 Hz, a = 0.2,
 /// ω = 10 Hz, K = 5, starting from u = 0.
-fn notebook_run(j: fn(f64, f64) -> f64, freq: f64, t_final: f64) -> dds::mlc::EscRun {
+fn notebook_run(j: fn(f64, f64) -> f64, freq: f64, t_final: f64) -> skeg_lab::mlc::EscRun {
     let dt = 1.0 / freq;
     let mut hpf = butter(1, 2.0 / (freq / 2.0), Band::Highpass).unwrap();
     hpf.settle(j(0.0, 0.0));

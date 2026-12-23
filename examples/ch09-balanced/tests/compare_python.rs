@@ -2,10 +2,10 @@
 //! notebooks' own BPOD, ERA and OKID (`py/ch09_reference.py`).
 //! Run `pixi run test-ref` (exports the arrays, then runs ignored tests).
 
-use dds::Mat;
-use dds::control::bpod;
-use dds::sysid::{era, okid};
-use dds_examples::reference_array;
+use skeg_lab::Mat;
+use skeg_lab::control::bpod;
+use skeg_lab::sysid::{era, okid};
+use skeg_lab_examples::reference_array;
 
 use ch09_balanced::load_test_system;
 

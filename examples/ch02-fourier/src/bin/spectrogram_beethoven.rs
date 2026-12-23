@@ -5,8 +5,8 @@
 //! Run: `cargo run -p ch02-fourier --bin spectrogram_beethoven`
 
 use ch02_fourier::{figure_path, load_beethoven, spectrogram_image};
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::spectrogram;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::spectrogram;
 
 fn main() -> anyhow::Result<()> {
     let (fs, y) = load_beethoven()?;
@@ -15,7 +15,7 @@ fn main() -> anyhow::Result<()> {
         y.len(),
         y.len() as f64 / fs
     );
-    let s = dds_examples::timed("spectrogram", || spectrogram(&y, fs, 8192, 2048));
+    let s = skeg_lab_examples::timed("spectrogram", || spectrogram(&y, fs, 8192, 2048));
     println!(
         "{} segments x {} frequencies",
         s.power.ncols(),

@@ -12,10 +12,10 @@
 
 use std::f64::consts::PI;
 
-use dds::control::{Discrete, bpod};
-use dds::core::C64;
-use dds::core::grid::linspace;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::control::{Discrete, bpod};
+use skeg_lab::core::C64;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 use ch09_balanced::{figure_path, impulse_grid, load_test_system, max_markov_error};
 
@@ -26,7 +26,7 @@ fn hinf_error(full: &Discrete, reduced: &Discrete) -> anyhow::Result<f64> {
     for th in linspace(0.0, PI, 20_000) {
         let z = C64::new(th.cos(), th.sin());
         let e = full.eval(z) - reduced.eval(z);
-        let sigma = e.singular_values().map_err(dds::Error::from)?;
+        let sigma = e.singular_values().map_err(skeg_lab::Error::from)?;
         worst = worst.max(sigma.into_iter().fold(0.0, f64::max));
     }
     Ok(worst)

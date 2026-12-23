@@ -4,11 +4,11 @@
 //!
 //! Run: `cargo run -p ch08-control --bin lqr_cart_pendulum [-- --exact]`
 
-use dds::Mat;
-use dds::control::{ctrb, lqr};
-use dds::core::linalg::{diag, eigenvalues, rank};
-use dds::dynamics::rk4_controlled;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::{ctrb, lqr};
+use skeg_lab::core::linalg::{diag, eigenvalues, rank};
+use skeg_lab::dynamics::rk4_controlled;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 use std::f64::consts::PI;
 
 use ch08_control::{

@@ -5,7 +5,7 @@
 //! and a periodically synced target network for the bootstrapped target
 //! `y = r + γ (1 − terminal) maxₐ' Q_target(s', a')`.
 //!
-//! The environment is [`dds_rl::CartPole`], the book's cart-pendulum model (Ch. 8)
+//! The environment is [`skeg_lab_rl::CartPole`], the book's cart-pendulum model (Ch. 8)
 //! wrapped as a Gymnasium-style task. Tensors run on Burn's pure-Rust `flex` CPU
 //! backend.
 //!
@@ -19,8 +19,10 @@ use ch11_rl::{
     Mlp, argmax_rows, batch_tensor, cartpole_figure, column, index_column, report_evaluation,
     rollout_angles, solved, to_vec,
 };
-use dds_rl::{CartPole, DiscreteActions, Environment, LinearSchedule, ReplayBuffer, Transition};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
+use skeg_lab_rl::{
+    CartPole, DiscreteActions, Environment, LinearSchedule, ReplayBuffer, Transition,
+};
 
 /// Training hyperparameters (`CleanRL`'s `CartPole-v1` defaults, lightly adjusted).
 struct Hyper {
@@ -169,7 +171,7 @@ fn main() -> anyhow::Result<()> {
     report_evaluation("Greedy policy", &mut env, &mut eval_rng, 20, act);
     let angles = rollout_angles(&mut env, &mut eval_rng, act);
     cartpole_figure(
-        &dds_examples::output_path("ch11", "dqn_cartpole.png"),
+        &skeg_lab_examples::output_path("ch11", "dqn_cartpole.png"),
         "DQN",
         &returns,
         h.window,

@@ -34,11 +34,11 @@
 //! book says.
 
 use ch12_interp::{NlsSetup, deim_rom, figure_path, modulus, waterfall};
-use dds::Mat;
-use dds::core::C64;
-use dds::interp::qdeim;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::interp::qdeim;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 fn main() -> anyhow::Result<()> {
     let setup = NlsSetup::book();
@@ -53,7 +53,7 @@ fn main() -> anyhow::Result<()> {
     );
 
     // Code 12.19: Q-DEIM from the nonlinear snapshots, and from the basis Ξ_r.
-    let nl = dds::faer::Mat::<C64>::from_fn(rom.x_full.nrows(), rom.x_full.ncols(), |i, j| {
+    let nl = skeg_lab::faer::Mat::<C64>::from_fn(rom.x_full.nrows(), rom.x_full.ncols(), |i, j| {
         let u = rom.x_full[(i, j)];
         C64::new(0.0, 1.0) * u.norm_sqr() * u
     });
@@ -61,8 +61,9 @@ fn main() -> anyhow::Result<()> {
     let q_xi = qdeim(rom.xi.as_ref(), r)?;
     println!("Q-DEIM points: qr(NL.') {q_nl:?}, qr(Ξ_r') {q_xi:?}");
 
-    let rel =
-        |a: dds::faer::MatRef<'_, C64>| (a - rom.x_full.as_ref()).norm_l2() / rom.x_full.norm_l2();
+    let rel = |a: skeg_lab::faer::MatRef<'_, C64>| {
+        (a - rom.x_full.as_ref()).norm_l2() / rom.x_full.norm_l2()
+    };
     let abs_full = modulus(rom.x_full.as_ref());
     let abs_rom = modulus(rom.x_rom.as_ref());
     println!(
@@ -116,7 +117,7 @@ fn main() -> anyhow::Result<()> {
     });
     println!(
         "max | |u_rom| − |u| | = {:.3}",
-        dds::core::linalg::max_abs(diff.as_ref())
+        skeg_lab::core::linalg::max_abs(diff.as_ref())
     );
     println!("wrote output/ch12/fig12_16_deim_rom.png");
     Ok(())

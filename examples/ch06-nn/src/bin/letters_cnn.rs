@@ -19,12 +19,12 @@
 //! Run: `cargo run --release -p ch06-nn --bin letters_cnn [-- --keras] [--seed N]`
 
 use ch06_nn::{figure_path, image, load_letters};
-use dds::Mat;
-use dds::nn::{
+use skeg_lab::Mat;
+use skeg_lab::nn::{
     Activation, Conv2d, Dense, FitOptions, ImageShape, Layer, Loss, MaxPool2d, Rng, Sequential,
     Sgd, accuracy, argmax_columns, confusion_matrix, one_hot,
 };
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
@@ -74,7 +74,7 @@ fn main() -> anyhow::Result<()> {
         patience: None,
     };
     let mut sgdm = Sgd::with_momentum(0.01, 0.9);
-    let history = dds_examples::timed("training", || {
+    let history = skeg_lab_examples::timed("training", || {
         net.fit(
             x_train.as_ref(),
             t_train.as_ref(),

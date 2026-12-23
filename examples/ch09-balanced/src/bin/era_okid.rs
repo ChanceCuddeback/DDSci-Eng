@@ -13,11 +13,11 @@
 //!
 //! Run: `cargo run -p ch09-balanced --bin era_okid`
 
-use dds::Mat;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::sysid::{era, okid};
 use rand::{SeedableRng, rngs::StdRng};
 use rand_distr::{Distribution, StandardNormal};
+use skeg_lab::Mat;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::sysid::{era, okid};
 
 use ch09_balanced::{figure_path, impulse_grid, load_test_system, max_markov_error, stairs};
 

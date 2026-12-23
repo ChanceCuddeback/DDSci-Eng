@@ -4,12 +4,12 @@
 use std::fmt::Write as _;
 use std::ops::RangeInclusive;
 
-use dds::core::C64;
 use eframe::egui::{self, Color32, Key, RichText};
 use egui_plot::{
     GridInput, GridMark, HLine, HoverPosition, Legend, Line, LineStyle, MarkerShape, Plot,
     PlotBounds, PlotPoint, PlotPoints, PlotUi, Points, Polygon, Text, VLine,
 };
+use skeg_lab::core::C64;
 
 use crate::model::{Analysis, Challenge, Kind, Plant, Preset, Root, StepInfo, challenges, presets};
 

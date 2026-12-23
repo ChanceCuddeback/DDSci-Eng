@@ -6,9 +6,9 @@
 //! Run: `cargo run -p ch02-fourier --bin gibbs`
 
 use ch02_fourier::{figure_path, square_wave};
-use dds::plot::plotters::style::BLACK;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::FourierSeries;
+use skeg_lab::plot::plotters::style::BLACK;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::FourierSeries;
 
 fn main() -> anyhow::Result<()> {
     let sq = square_wave(2.0 * std::f64::consts::PI);

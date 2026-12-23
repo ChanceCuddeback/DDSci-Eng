@@ -3,15 +3,15 @@
 //! Run `pixi run test-ref` (exports the arrays, then runs ignored tests).
 
 use ch04_regression::{line_data_x, line_data_y};
-use dds::Mat;
-use dds::core::linalg::{pinv, solve_lstsq};
-use dds::core::stats::{histogram, trapezoid};
-use dds::regression::{
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::{pinv, solve_lstsq};
+use skeg_lab::core::stats::{histogram, trapezoid};
+use skeg_lab::regression::{
     FitNorm, HuberOptions, LbfgsOptions, NelderMeadOptions, ar_fit, gradient_descent, huber, kfold,
     kl_divergence, line_fit, nelder_mead, ridge, vandermonde,
 };
-use dds::sparse::{LassoOptions, elastic_net, sqrt_lasso};
-use dds_examples::reference_array;
+use skeg_lab::sparse::{LassoOptions, elastic_net, sqrt_lasso};
+use skeg_lab_examples::reference_array;
 
 /// A 1-D or 2-D reference array as a `Mat` (1-D arrays become a column).
 fn reference(name: &str) -> Mat {
@@ -144,7 +144,7 @@ fn ridge_and_huber_match_sklearn() {
 #[test]
 #[ignore = "needs output/reference from `pixi run export-ref`"]
 fn ridge_on_degree_19_library_matches_sklearn_predictions() {
-    let x = dds::core::grid::linspace(0.0, 4.0, 100);
+    let x = skeg_lab::core::grid::linspace(0.0, 4.0, 100);
     let phi = vandermonde(&x, 20);
     let f = reference_vec("ch04_poly_f");
     let fit = ridge(phi.as_ref(), &f, 1.0, true).unwrap();
@@ -282,7 +282,7 @@ fn elastic_net_matches_sklearn() {
 #[test]
 #[ignore = "needs output/reference from `pixi run export-ref`"]
 fn degree_19_fits_match_numpy_and_sklearn() {
-    let x = dds::core::grid::linspace(0.0, 4.0, 100);
+    let x = skeg_lab::core::grid::linspace(0.0, 4.0, 100);
     let phi = vandermonde(&x, 20);
     let f = reference_vec("ch04_cmp_f");
     let fm = Mat::from_fn(100, 1, |i, _| f[i]);

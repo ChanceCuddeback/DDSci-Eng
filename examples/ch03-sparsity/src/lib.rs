@@ -1,23 +1,23 @@
 //! Problem setups shared by the Chapter 3 binaries and the Python comparison tests:
 //! the book's signals, datasets and train/test splits, so both run identical cases.
-//! The algorithms themselves live in `dds::sparse`, `dds::spectral` and `dds::core`.
+//! The algorithms themselves live in `skeg_lab::sparse`, `skeg_lab::spectral` and `skeg_lab::core`.
 
 use std::f64::consts::PI;
 use std::path::PathBuf;
 
-use dds::Mat;
-use dds::core::grid::linspace;
-use dds::core::imgproc::resize;
-use dds::core::matlab::load_mat;
-use dds::plot::Colormap;
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use rand_distr::StandardNormal;
+use skeg_lab::Mat;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::core::imgproc::resize;
+use skeg_lab::core::matlab::load_mat;
+use skeg_lab::plot::Colormap;
 
-pub use dds_examples::data_path;
+pub use skeg_lab_examples::data_path;
 
 /// `output/ch03/<name>`.
 pub fn figure_path(name: &str) -> PathBuf {
-    dds_examples::output_path("ch03", name)
+    skeg_lab_examples::output_path("ch03", name)
 }
 
 /// Seeded RNG, so every run draws the same data.
@@ -199,9 +199,9 @@ pub fn src_library(f: &Faces, train: &Mat) -> (Mat, Vec<f64>) {
 ///
 /// If the image is missing or not 192 × 168.
 pub fn mustache_mask(f: &Faces) -> anyhow::Result<Vec<f64>> {
-    let img = dds::core::image_io::load_grayscale_with(
+    let img = skeg_lab::core::image_io::load_grayscale_with(
         data_path("mustache.jpg"),
-        dds::core::image_io::GrayMethod::Mean,
+        skeg_lab::core::image_io::GrayMethod::Mean,
     )?;
     anyhow::ensure!(
         (img.nrows(), img.ncols()) == (f.n, f.m),
@@ -238,9 +238,9 @@ impl SensorSetup {
     /// If the SVD fails.
     pub fn new(f: &Faces, r: usize) -> anyhow::Result<Self> {
         let train = f.columns(0..f.start(20));
-        let mean = dds::core::linalg::row_means(train.as_ref());
+        let mean = skeg_lab::core::linalg::row_means(train.as_ref());
         let centred = Mat::from_fn(train.nrows(), train.ncols(), |i, j| train[(i, j)] - mean[i]);
-        let svd = dds::decomp::Svd::new(centred.as_ref())?;
+        let svd = skeg_lab::decomp::Svd::new(centred.as_ref())?;
         Ok(Self {
             basis: svd.u.subcols(0, r).to_owned(),
             mean,
@@ -259,7 +259,7 @@ impl SensorSetup {
             .iter()
             .map(|&i| self.test[i] - self.mean[i])
             .collect();
-        let fluct = dds::sparse::reconstruct(self.basis.as_ref(), sensors, &y)?;
+        let fluct = skeg_lab::sparse::reconstruct(self.basis.as_ref(), sensors, &y)?;
         Ok(fluct.iter().zip(&self.mean).map(|(a, b)| a + b).collect())
     }
 }

@@ -1,5 +1,5 @@
-//! Compare `dds::sparse` (and the Chapter 3 helpers in `dds::spectral` and
-//! `dds::core`) against `py/ch03_sparsity_reference.py`, which re-runs the book's
+//! Compare `skeg_lab::sparse` (and the Chapter 3 helpers in `skeg_lab::spectral` and
+//! `skeg_lab::core`) against `py/ch03_sparsity_reference.py`, which re-runs the book's
 //! notebooks with fixed seeds and solves their convex programs exactly with cvxpy.
 //! The Python random inputs are loaded here, so both sides solve the same problems.
 //!
@@ -7,15 +7,17 @@
 //! `cargo test -p ch03-sparsity -- --ignored --nocapture`.
 
 use ch03_sparsity as ex;
-use dds::Mat;
-use dds::core::image_io::{GrayMethod, load_grayscale_with};
-use dds::core::linalg::{pinv, relative_error, solve_lstsq};
-use dds::sparse::{
+use skeg_lab::Mat;
+use skeg_lab::core::image_io::{GrayMethod, load_grayscale_with};
+use skeg_lab::core::linalg::{pinv, relative_error, solve_lstsq};
+use skeg_lab::sparse::{
     AdmmOptions, BpOptions, LassoOptions, RpcaOptions, basis_pursuit, class_residuals, cosamp,
     debias, l1_regression, lasso, lasso_cv, qr_sensors, rpca,
 };
-use dds::spectral::{dct_matrix, dct_matrix_rows, fft2, fft2_compress_spectrum, idct, idct_matrix};
-use dds_examples::reference_array;
+use skeg_lab::spectral::{
+    dct_matrix, dct_matrix_rows, fft2, fft2_compress_spectrum, idct, idct_matrix,
+};
+use skeg_lab_examples::reference_array;
 
 fn reference(name: &str) -> Mat {
     let (shape, data) = reference_array(&format!("ch03_{name}"));

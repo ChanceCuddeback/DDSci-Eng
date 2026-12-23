@@ -1,0 +1,18 @@
+[package]
+name = "skeg-lab-mlc"
+description = "Data-driven control: genetic algorithms, extremum-seeking control (Brunton & Kutz, Ch. 10)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+skeg-lab-core.workspace = true
+skeg-lab-control.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+approx.workspace = true
+
+[lints]
+workspace = true

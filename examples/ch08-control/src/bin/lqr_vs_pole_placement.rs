@@ -8,14 +8,14 @@
 
 use std::f64::consts::PI;
 
-use dds::Mat;
-use dds::control::{lqr, place};
-use dds::core::C64;
-use dds::core::linalg::diag;
-use dds::dynamics::rk4_controlled;
-use dds::plot::colormap::lighten;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
 use rand::RngExt;
+use skeg_lab::Mat;
+use skeg_lab::control::{lqr, place};
+use skeg_lab::core::C64;
+use skeg_lab::core::linalg::diag;
+use skeg_lab::dynamics::rk4_controlled;
+use skeg_lab::plot::colormap::lighten;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 use ch08_control::{STATE_LABELS, cart, every, feedback, figure_path, linear_model, rng, upright};
 

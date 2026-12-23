@@ -12,16 +12,16 @@
 //! The notebook gives these non-smooth objectives to SLSQP and BFGS, which stop near
 //! but not at the optimum, so its "zeros" are only small. Here basis pursuit is solved
 //! by interior point with a certified polish and the penalized problems by the
-//! square-root LASSO (`dds_sparse::sqrt_lasso`), so zeros are exact. For the matrix
+//! square-root LASSO (`skeg_lab_sparse::sqrt_lasso`), so zeros are exact. For the matrix
 //! case the notebook's `np.linalg.norm(matrix, ord=2)` is the spectral norm and
 //! `ord=1` the largest column sum; the Frobenius and entry-wise norms are used here, so
 //! that the L1 penalty acts on every entry as in the vector case.
 
 use ch04_regression::{figure_path, histogram_bars, rand_mat, rng};
-use dds::Mat;
-use dds::core::linalg::pinv;
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
-use dds::sparse::{BpOptions, basis_pursuit, sqrt_lasso};
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::pinv;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::sparse::{BpOptions, basis_pursuit, sqrt_lasso};
 
 fn bars_and_hist(
     x: &[f64],

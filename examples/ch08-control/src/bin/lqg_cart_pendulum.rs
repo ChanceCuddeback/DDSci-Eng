@@ -23,13 +23,13 @@
 
 use std::f64::consts::PI;
 
-use dds::Mat;
-use dds::control::{lqe, lqr};
-use dds::core::linalg::diag;
-use dds::dynamics::systems::CartPendulum;
-use dds::dynamics::{Dynamics, rk4_step};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::{lqe, lqr};
+use skeg_lab::core::linalg::diag;
+use skeg_lab::dynamics::systems::CartPendulum;
+use skeg_lab::dynamics::{Dynamics, rk4_step};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 use ch08_control::{STATE_LABELS, cart, every, feedback, randn, rng};
 
@@ -105,7 +105,7 @@ fn main() -> anyhow::Result<()> {
         diag(&[1e-6]).as_ref(),
     )?
     .k;
-    let vd = Mat::identity(4, 4) * dds::faer::Scale(0.04);
+    let vd = Mat::identity(4, 4) * skeg_lab::faer::Scale(0.04);
     let vn = 0.0002;
     let kf = lqe(
         a.as_ref(),
@@ -209,7 +209,7 @@ fn main() -> anyhow::Result<()> {
     } else {
         "lqg_cart_pendulum.png"
     };
-    let path = dds_examples::output_path("ch08", name);
+    let path = skeg_lab_examples::output_path("ch08", name);
     Figure::new(2, 1)
         .panel_size(1000, 420)
         .panel(states)

@@ -8,21 +8,18 @@
 | `dev` | Integration: where finished work collects | Pull requests from feature branches |
 | `feature/<topic>` | One piece of work, e.g. `feature/ch09-era`, `fix/lqe-dims` | Your commits; branch off `dev` |
 
-`main` and `dev` are meant to be protected: no direct pushes, no force pushes,
-no deletion, and the `fmt`, `clippy` and `test` CI checks must pass before a
-pull request can merge. The rules are in
+`main` and `dev` are protected: no direct pushes, no force pushes, no deletion,
+and the CI checks (`fmt`, `clippy`, `test` and the `embedded` builds) must pass
+before a pull request can merge. The rules are in
 [`.github/rulesets/protect-main-dev.json`](.github/rulesets/protect-main-dev.json).
+If they or the names of the CI jobs change, delete the old ruleset on GitHub under
+Settings > Rules > Rulesets and import the file again. A ruleset that waits for a
+check that no longer exists blocks every pull request.
 
-GitHub only enforces rulesets on private repos with GitHub Pro (or on public
-repos). Until then, the guard is local: run `pixi run install-hooks` once per
-clone to enable [`.githooks/pre-push`](.githooks/pre-push), which refuses direct
-pushes to `main` and `dev`, and refuses to push a feature branch that does not
-contain the latest `origin/dev` (see [Keeping up with `dev`](#keeping-up-with-dev)).
-To turn on server-side enforcement later:
-
-```sh
-gh api -X POST repos/ChanceCuddeback/DDSci-Eng/rulesets --input .github/rulesets/protect-main-dev.json
-```
+To catch mistakes before you push, run `pixi run install-hooks` once per clone. It
+enables [`.githooks/pre-push`](.githooks/pre-push), which refuses direct pushes to
+`main` and `dev`, and refuses to push a feature branch that does not contain the
+latest `origin/dev` (see [Keeping up with `dev`](#keeping-up-with-dev)).
 
 ## Day to day
 
@@ -58,7 +55,7 @@ shared history.
 
 ## Checks
 
-`pixi run ci` runs exactly what `.github/workflows/ci.yml` runs. Individual
+`pixi run ci` runs what `.github/workflows/ci.yml` runs, except for the builds of `skeg` for chips. Individual
 pieces: `pixi run fmt` (fix formatting), `pixi run lint`, `pixi run test`,
 `pixi run doc`. Tests against the book data and the Python reference are
 `#[ignore]`d in CI; run them locally with `pixi run test-ref`.

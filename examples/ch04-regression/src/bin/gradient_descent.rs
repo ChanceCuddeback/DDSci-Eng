@@ -13,10 +13,10 @@
 //! evaluated analytically.
 
 use ch04_regression::figure_path;
-use dds::core::grid::arange;
-use dds::plot::plotters::style::BLACK;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
-use dds::regression::{coordinate_search, gradient_descent};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::plotters::style::BLACK;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::regression::{coordinate_search, gradient_descent};
 
 /// The nonconvex surface of Fig. 4.5: a broad well at (−3, −3), a narrower one at (3, 3).
 fn surface(p: &[f64]) -> f64 {
