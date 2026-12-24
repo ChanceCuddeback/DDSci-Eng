@@ -5,11 +5,13 @@
 //! - [`Number`] lets you write a model once. The solver works out all slopes by itself.
 //! - [`sets`] has shapes for what is allowed.
 
+mod limits;
 mod mpc;
 mod number;
 mod panoc;
 pub mod sets;
 
-pub use mpc::{Decision, Mpc, MpcState, Shooting, Status, Task};
+pub use limits::{Limit, Status};
+pub use mpc::{Decision, Mpc, MpcState, Shooting, Task};
 pub use number::{Number, Slope};
 pub use panoc::{Objective, Panoc, Progress};

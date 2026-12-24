@@ -1,6 +1,6 @@
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-use nalgebra::{ComplexField, RealField};
+use nalgebra::{ComplexField, RealField, SVector};
 use num_traits::{NumCast, One, Zero, float::FloatCore};
 
 use crate::real::{Real, real};
@@ -397,5 +397,21 @@ impl<S: Real, const D: usize> MulAssign for Slope<S, D> {
 impl<S: Real, const D: usize> DivAssign for Slope<S, D> {
     fn div_assign(&mut self, other: Self) {
         *self = *self / other;
+    }
+}
+
+/// Numbers that know how things change with each of them.
+pub(super) fn varying<S: Real, const D: usize>(values: &SVector<S, D>) -> SVector<Slope<S, D>, D> {
+    SVector::from(Slope::inputs((*values).into()))
+}
+
+/// Adds the slopes of `values`, each times its weight.
+pub(super) fn add<S: Real, const R: usize, const D: usize>(
+    sum: &mut SVector<S, D>,
+    values: &SVector<Slope<S, D>, R>,
+    weights: &SVector<S, R>,
+) {
+    for (value, weight) in values.iter().zip(weights.iter()) {
+        *sum += SVector::from(value.slopes) * *weight;
     }
 }

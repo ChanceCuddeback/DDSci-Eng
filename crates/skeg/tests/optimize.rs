@@ -206,7 +206,7 @@ impl<S: Real> Task<S, 1, 1, 1> for Wall {
     fn allowed(&self) -> impl Set<S, 1> {
         Everything
     }
-    fn excess<T: Number<S>>(&self, x: &Vector1<T>, _: &Vector1<T>) -> Vector1<T> {
+    fn excess<T: Number<S>>(&self, _: usize, x: &Vector1<T>, _: &Vector1<T>) -> Vector1<T> {
         Vector1::new(x[0] - T::constant(self.0))
     }
 }
