@@ -4,11 +4,11 @@
 //!
 //! Run: `cargo run -p ch08-control --bin kalman_cart_pendulum`
 
-use dds::Mat;
-use dds::control::{StateSpace, lqe, lsim, obsv};
-use dds::core::linalg::{diag, eigenvalues, hstack, rank};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, PALETTE, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::{StateSpace, lqe, lsim, obsv};
+use skeg_lab::core::linalg::{diag, eigenvalues, hstack, rank};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, PALETTE, Series};
 
 use ch08_control::{STATE_LABELS, figure_path, fmt_eigs, linear_model, randn, rng};
 

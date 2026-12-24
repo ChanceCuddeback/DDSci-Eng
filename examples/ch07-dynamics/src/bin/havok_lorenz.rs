@@ -25,11 +25,11 @@
 //! Run: `cargo run --release -p ch07-dynamics --bin havok_lorenz`
 
 use ch07_dynamics::{figure_path, row, simulate, times};
-use dds::core::stats::histogram;
-use dds::dynamics::systems::Lorenz;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Plot3d, Series, Series3d};
-use dds::sysid::havok;
+use skeg_lab::core::stats::histogram;
+use skeg_lab::dynamics::systems::Lorenz;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Plot3d, Series, Series3d};
+use skeg_lab::sysid::havok;
 
 fn main() -> anyhow::Result<()> {
     let x0 = [-8.0, 8.0, 27.0];
@@ -39,7 +39,7 @@ fn main() -> anyhow::Result<()> {
     let x = simulate(&Lorenz::default(), &x0, dt, 5001, 100);
     let book = havok(&row(&x, 0), 10, 10, dt)?;
     let sim = book.simulate(dt)?;
-    let fit_err = |m: &dds::sysid::Havok, s: &dds::Mat| {
+    let fit_err = |m: &skeg_lab::sysid::Havok, s: &skeg_lab::Mat| {
         let v1 = m.v.col(0);
         let num: f64 = (0..s.nrows()).map(|k| (s[(k, 0)] - v1[k]).powi(2)).sum();
         (num / v1.squared_norm_l2()).sqrt()
@@ -151,7 +151,7 @@ fn main() -> anyhow::Result<()> {
 }
 
 /// Column `j` of a samples-by-coordinates matrix as a vector.
-fn row_of(m: &dds::Mat, j: usize) -> Vec<f64> {
+fn row_of(m: &skeg_lab::Mat, j: usize) -> Vec<f64> {
     m.col(j).iter().copied().collect()
 }
 

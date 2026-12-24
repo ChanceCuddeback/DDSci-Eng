@@ -2,12 +2,12 @@
 //! (`py/ch07_dynamics_reference.py`).
 //! Run `pixi run test-ref` (exports the arrays, then runs ignored tests).
 
-use dds::Mat;
-use dds::core::matlab::load_mat;
-use dds::dynamics::Dynamics;
-use dds::dynamics::systems::Lorenz;
-use dds::sysid::{Sindy, dmd, havok, polynomial_library, shift_pair};
-use dds_examples::reference_array;
+use skeg_lab::Mat;
+use skeg_lab::core::matlab::load_mat;
+use skeg_lab::dynamics::Dynamics;
+use skeg_lab::dynamics::systems::Lorenz;
+use skeg_lab::sysid::{Sindy, dmd, havok, polynomial_library, shift_pair};
+use skeg_lab_examples::reference_array;
 
 /// A 1-D or 2-D reference array as a `Mat` (1-D arrays become a column).
 fn reference(name: &str) -> Mat {
@@ -34,7 +34,7 @@ fn rel_err(got: &Mat, want: &Mat) -> f64 {
 #[test]
 #[ignore = "needs output/reference from `pixi run export-ref` and the book data"]
 fn dmd_cylinder_matches_numpy() {
-    let vort = load_mat(dds_examples::data_path("VORTALL.mat"))
+    let vort = load_mat(skeg_lab_examples::data_path("VORTALL.mat"))
         .unwrap()
         .matrix("VORTALL")
         .unwrap();

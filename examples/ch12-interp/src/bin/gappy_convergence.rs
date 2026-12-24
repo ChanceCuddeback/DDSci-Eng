@@ -21,7 +21,7 @@ use ch12_interp::{
     GRAY, bars_with_errors, book_gappy, figure_path, hermite_modes, histogram_bars, index_axis,
     l2_error, mean_var, randsample, rng, sensor_image, test_function,
 };
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 fn main() -> anyhow::Result<()> {
     let (x, psi) = hermite_modes();

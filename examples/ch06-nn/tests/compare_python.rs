@@ -8,11 +8,11 @@
 //! Full training runs are only compared statistically (`letters_cnn_accuracy_*`).
 
 use ch06_nn::load_dog_cat;
-use dds::Mat;
-use dds::core::linalg::{hstack, pinv};
-use dds::nn::{Activation, Adam, Conv2d, Dense, ImageShape, Loss, MaxPool2d, Sequential, Sgd};
-use dds::sparse::{LassoOptions, lasso};
-use dds_examples::{reference_array, workspace_root};
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::{hstack, pinv};
+use skeg_lab::nn::{Activation, Adam, Conv2d, Dense, ImageShape, Loss, MaxPool2d, Sequential, Sgd};
+use skeg_lab::sparse::{LassoOptions, lasso};
+use skeg_lab_examples::{reference_array, workspace_root};
 
 /// A reference array as a `Mat` (1-D arrays become a column).
 fn reference(name: &str) -> Mat {

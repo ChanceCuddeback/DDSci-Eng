@@ -9,12 +9,12 @@ use std::collections::VecDeque;
 use std::f64::consts::PI;
 use std::fmt;
 
-use dds::MatRef;
-use dds::dynamics::systems::CartPendulum;
-use dds::dynamics::{Dynamics, rk4_step};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use rand_distr::StandardNormal;
+use skeg_lab::MatRef;
+use skeg_lab::dynamics::systems::CartPendulum;
+use skeg_lab::dynamics::{Dynamics, rk4_step};
 
 /// Integration step (s).
 pub const DT: f64 = 1e-3;

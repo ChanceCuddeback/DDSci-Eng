@@ -27,8 +27,8 @@ use ch11_rl::{
     ActorCritic, PgBatch, batch_tensor, cartpole_figure, normalize, report_evaluation,
     rollout_angles, solved, to_vec,
 };
-use dds_rl::{CartPole, DiscreteActions, Environment, sample_index};
 use rand::{SeedableRng, rngs::StdRng};
+use skeg_lab_rl::{CartPole, DiscreteActions, Environment, sample_index};
 
 const TOTAL_STEPS: usize = 300_000;
 const ROLLOUT: usize = 64;
@@ -157,7 +157,7 @@ fn main() -> anyhow::Result<()> {
     report_evaluation("Greedy policy", &mut env, &mut eval_rng, 20, act);
     let angles = rollout_angles(&mut env, &mut eval_rng, act);
     cartpole_figure(
-        &dds_examples::output_path("ch11", "actor_critic_cartpole.png"),
+        &skeg_lab_examples::output_path("ch11", "actor_critic_cartpole.png"),
         "A2C (GAE)",
         &returns,
         WINDOW,

@@ -1,5 +1,5 @@
 //! Shared pieces for the Chapter 11 (2nd ed.) deep RL examples: a small MLP on
-//! Burn, conversions between `dds-rl`'s `f64` vectors and tensors, cart-pole
+//! Burn, conversions between `skeg-lab-rl`'s `f64` vectors and tensors, cart-pole
 //! evaluation, and the learning-curve figure.
 
 use std::path::Path;
@@ -8,9 +8,9 @@ use burn::module::Module;
 use burn::nn::{Linear, LinearConfig};
 use burn::tensor::activation::{log_softmax, relu, softmax};
 use burn::tensor::{Device, Int, Tensor, TensorData};
-use dds::plot::{Figure, LinePlot, Series};
-use dds_rl::{CartPole, Environment};
 use rand::Rng;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab_rl::{CartPole, Environment};
 
 /// Two hidden `ReLU` layers: `[batch, input] → [batch, output]`.
 #[derive(Module, Debug)]

@@ -8,11 +8,11 @@
 //! Run: `cargo run --release -p ch03-sparsity --bin sensor_placement`
 
 use ch03_sparsity::{Faces, SensorSetup, figure_path, permutation, rng};
-use dds::Mat;
-use dds::decomp::Svd;
-use dds::plot::{Figure, ImagePlot};
-use dds::sparse::qr_sensors;
-use dds_examples::timed;
+use skeg_lab::Mat;
+use skeg_lab::decomp::Svd;
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::sparse::qr_sensors;
+use skeg_lab_examples::timed;
 
 /// Condition number of `CΨ_r`.
 fn condition(basis: &Mat, sensors: &[usize]) -> anyhow::Result<f64> {

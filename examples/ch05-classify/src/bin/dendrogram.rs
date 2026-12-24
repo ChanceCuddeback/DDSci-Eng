@@ -23,10 +23,10 @@
 use ch05_classify::{
     BLACK, GREEN, MAGENTA, RED, dendrogram_plot, dots, figure_path, rng, seed_arg, two_ellipses, xy,
 };
-use dds::Mat;
-use dds::classify::{Dendrogram, Linkage, Metric, fcluster_distance, linkage, pdist};
-use dds::core::linalg::vstack;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::classify::{Dendrogram, Linkage, Metric, fcluster_distance, linkage, pdist};
+use skeg_lab::core::linalg::vstack;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 fn main() -> anyhow::Result<()> {
     let mut r = rng(seed_arg(9)?);
@@ -150,5 +150,5 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-const RGB_BAR: dds::plot::plotters::style::RGBColor =
-    dds::plot::plotters::style::RGBColor(31, 119, 180);
+const RGB_BAR: skeg_lab::plot::plotters::style::RGBColor =
+    skeg_lab::plot::plotters::style::RGBColor(31, 119, 180);

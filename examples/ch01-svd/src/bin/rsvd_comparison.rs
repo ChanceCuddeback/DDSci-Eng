@@ -5,10 +5,10 @@
 //!
 //! Run: `cargo run -p ch01-svd --bin rsvd_comparison`
 
-use dds::core::linalg::relative_error;
-use dds::decomp::{RsvdOptions, Svd, randomized_svd};
-use dds::plot::{Figure, ImagePlot, LinePlot, Series};
-use dds_examples::{output_path, timed};
+use skeg_lab::core::linalg::relative_error;
+use skeg_lab::decomp::{RsvdOptions, Svd, randomized_svd};
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, Series};
+use skeg_lab_examples::{output_path, timed};
 
 const R: usize = 50;
 

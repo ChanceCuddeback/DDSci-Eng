@@ -9,7 +9,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-dds.workspace = true
+skeg-lab.workspace = true
 eframe.workspace = true
 egui.workspace = true
 egui_plot.workspace = true

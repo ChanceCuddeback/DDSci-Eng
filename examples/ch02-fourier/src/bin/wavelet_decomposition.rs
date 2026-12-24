@@ -7,14 +7,14 @@
 //! Run: `cargo run -p ch02-fourier --bin wavelet_decomposition`
 
 use ch02_fourier::{figure_path, load_dog};
-use dds::core::linalg::{frobenius_norm, max_abs};
-use dds::plot::{Figure, ImagePlot};
-use dds::spectral::haar_wavedec2;
+use skeg_lab::core::linalg::{frobenius_norm, max_abs};
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::spectral::haar_wavedec2;
 
 fn main() -> anyhow::Result<()> {
     let b = load_dog()?;
     let mut coeffs = haar_wavedec2(b.as_ref(), 2);
-    let energy = |m: &dds::Mat| frobenius_norm(m.as_ref()).powi(2);
+    let energy = |m: &skeg_lab::Mat| frobenius_norm(m.as_ref()).powi(2);
     let total: f64 = coeffs.matrices().map(energy).sum();
     println!(
         "energy fraction in the coarse approximation: {:.4} ({} of {} coefficients)",

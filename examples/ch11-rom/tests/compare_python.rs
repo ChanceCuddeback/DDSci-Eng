@@ -6,10 +6,10 @@ use ch11_rom::{
     abs, fourier_truncate, harmonic_oscillator, periodic_grid, rom_prediction, soliton,
     soliton_times, spiral_snapshots, translating_wave,
 };
-use dds::Mat;
-use dds::core::grid::linspace;
-use dds::rom::{Pod, gauss_hermite};
-use dds_examples::reference_array;
+use skeg_lab::Mat;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::rom::{Pod, gauss_hermite};
+use skeg_lab_examples::reference_array;
 
 fn reference(name: &str) -> Mat {
     let (shape, data) = reference_array(name);

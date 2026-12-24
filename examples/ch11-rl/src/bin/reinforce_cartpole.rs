@@ -1,6 +1,6 @@
 //! REINFORCE with a learned baseline on the cart-pole (2nd ed., Ch. 11).
 //!
-//! The deep version of `dds_rl::reinforce`: a neural softmax policy, sampled for
+//! The deep version of `skeg_lab_rl::reinforce`: a neural softmax policy, sampled for
 //! a few whole episodes, then one gradient step on
 //! `−mean((Gₜ − V(sₜ)) ln π(aₜ | sₜ))` while the critic `V` regresses on the
 //! returns `Gₜ`. Autodiff computes the score `∇ ln π` that the linear version
@@ -20,8 +20,8 @@ use ch11_rl::{
     ActorCritic, PgBatch, batch_tensor, cartpole_figure, normalize, report_evaluation,
     rollout_angles, solved, to_vec,
 };
-use dds_rl::{CartPole, DiscreteActions, Environment, sample_index};
 use rand::{SeedableRng, rngs::StdRng};
+use skeg_lab_rl::{CartPole, DiscreteActions, Environment, sample_index};
 
 const MAX_EPISODES: usize = 3000;
 const EPISODES_PER_UPDATE: usize = 4;
@@ -118,7 +118,7 @@ fn main() -> anyhow::Result<()> {
     report_evaluation("Greedy policy", &mut env, &mut eval_rng, 20, act);
     let angles = rollout_angles(&mut env, &mut eval_rng, act);
     cartpole_figure(
-        &dds_examples::output_path("ch11", "reinforce_cartpole.png"),
+        &skeg_lab_examples::output_path("ch11", "reinforce_cartpole.png"),
         "REINFORCE with baseline",
         &returns,
         WINDOW,

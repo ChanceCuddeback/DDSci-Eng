@@ -7,7 +7,7 @@
 //! Run: `cargo run -p ch02-fourier --bin fft_burgers`
 
 use ch02_fourier::{burgers_solution, save_pde_figure};
-use dds_examples::timed;
+use skeg_lab_examples::timed;
 
 fn main() -> anyhow::Result<()> {
     // RK4 at Δt = 0.025 / 20: the advective CFL limit here is about Δt < 0.018.

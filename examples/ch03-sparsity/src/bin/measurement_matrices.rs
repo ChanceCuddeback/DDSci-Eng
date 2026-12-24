@@ -9,11 +9,11 @@
 //! Run: `cargo run -p ch03-sparsity --bin measurement_matrices`
 
 use ch03_sparsity::{cc2_colormap, figure_path, permutation, randn_mat, rng};
-use dds::Mat;
-use dds::core::linalg::{hstack, pinv};
-use dds::plot::{Colormap, Figure, ImagePlot};
-use dds::sparse::{BpOptions, basis_pursuit};
-use dds::spectral::{dct_matrix, idct_matrix};
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::{hstack, pinv};
+use skeg_lab::plot::{Colormap, Figure, ImagePlot};
+use skeg_lab::sparse::{BpOptions, basis_pursuit};
+use skeg_lab::spectral::{dct_matrix, idct_matrix};
 
 fn mul(a: &Mat, x: &[f64]) -> Vec<f64> {
     (0..a.nrows())

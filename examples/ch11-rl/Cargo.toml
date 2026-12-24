@@ -8,9 +8,9 @@ rust-version = "1.95"
 publish = false
 
 [dependencies]
-dds.workspace = true
-dds-rl.workspace = true
-dds-examples = { path = "../common" }
+skeg-lab.workspace = true
+skeg-lab-rl.workspace = true
+skeg-lab-examples = { path = "../common" }
 anyhow.workspace = true
 rand.workspace = true
 burn.workspace = true

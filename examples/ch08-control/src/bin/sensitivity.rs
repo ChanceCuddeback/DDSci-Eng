@@ -9,10 +9,10 @@
 //!
 //! Run: `cargo run -p ch08-control --bin sensitivity`
 
-use dds::control::{TransferFunction, bode, margins, peak_gain};
-use dds::core::C64;
-use dds::core::grid::logspace;
-use dds::plot::Figure;
+use skeg_lab::control::{TransferFunction, bode, margins, peak_gain};
+use skeg_lab::core::C64;
+use skeg_lab::core::grid::logspace;
+use skeg_lab::plot::Figure;
 
 use ch08_control::{bode_panels, figure_path};
 

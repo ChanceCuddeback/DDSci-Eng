@@ -6,9 +6,9 @@
 //! Run: `cargo run -p ch02-fourier --bin fft_denoise`
 
 use ch02_fourier::{figure_path, randn, rng, two_tone};
-use dds::plot::plotters::style::BLACK;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::{fftfreq, psd_filter};
+use skeg_lab::plot::plotters::style::BLACK;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::{fftfreq, psd_filter};
 
 fn main() -> anyhow::Result<()> {
     let (t, clean) = two_tone();

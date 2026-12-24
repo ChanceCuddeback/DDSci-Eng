@@ -6,9 +6,9 @@
 //! Run: `cargo run -p ch02-fourier --bin fourier_series`
 
 use ch02_fourier::{figure_path, hat_function};
-use dds::core::stats::median;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::FourierSeries;
+use skeg_lab::core::stats::median;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::FourierSeries;
 
 fn main() -> anyhow::Result<()> {
     let hat = hat_function();
@@ -21,7 +21,7 @@ fn main() -> anyhow::Result<()> {
         .series(
             Series::line(&hat.x, &hat.f)
                 .label("f")
-                .color(dds::plot::plotters::style::BLACK)
+                .color(skeg_lab::plot::plotters::style::BLACK)
                 .width(3),
         );
     for k in [1, 3, 5, 7, 19] {

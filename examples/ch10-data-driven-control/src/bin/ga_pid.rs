@@ -16,10 +16,10 @@
 
 use anyhow::Result;
 use ch10_data_driven_control::{PidResponse, figure_path, pid_cost, pid_response, red_to_blue};
-use dds::mlc::{GaOptions, GaResult, genetic_algorithm};
-use dds::plot::{Figure, LinePlot, Series, plotters::style::RGBColor};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
+use skeg_lab::mlc::{GaOptions, GaResult, genetic_algorithm};
+use skeg_lab::plot::{Figure, LinePlot, Series, plotters::style::RGBColor};
 
 const BOUNDS: [(f64, f64); 3] = [(0.0, 2.0), (0.0, 2.0), (0.0, 2.0)];
 /// Output range drawn in the response plots; unstable responses are cut
@@ -178,7 +178,7 @@ fn main() -> Result<()> {
         opts.population, opts.generations, opts.bits
     );
     let mut rng = StdRng::seed_from_u64(seed);
-    let res = dds_examples::timed("GA", || {
+    let res = skeg_lab_examples::timed("GA", || {
         genetic_algorithm(pid_cost, &BOUNDS, &opts, &mut rng)
     })?;
     println!("  {} cost evaluations", res.evaluations);
@@ -192,9 +192,10 @@ fn main() -> Result<()> {
     }
     let (best, best_j) = res.best();
     let best = best.to_vec();
-    let reference = dds_examples::workspace_root().join("output/reference/ch10_pid_optimum.npy");
+    let reference =
+        skeg_lab_examples::workspace_root().join("output/reference/ch10_pid_optimum.npy");
     if reference.exists() {
-        let opt = dds_examples::reference_array("ch10_pid_optimum").1;
+        let opt = skeg_lab_examples::reference_array("ch10_pid_optimum").1;
         println!(
             "Nelder–Mead optimum (python): J = {:.4} at KP = {:.3}, KI = {:.4}, KD = {:.3}; GA is {:.2}% above",
             opt[3],

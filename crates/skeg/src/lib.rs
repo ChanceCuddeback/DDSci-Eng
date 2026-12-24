@@ -1,0 +1,41 @@
+#![doc = include_str!("../README.md")]
+#![no_std]
+
+#[cfg(feature = "nalgebra")]
+pub mod attitude;
+#[cfg(feature = "nalgebra")]
+pub mod design;
+mod either;
+mod elapsed;
+#[cfg(feature = "nalgebra")]
+pub mod feedback;
+#[cfg(feature = "nalgebra")]
+pub mod filter;
+#[cfg(feature = "nalgebra")]
+pub mod health;
+#[cfg(feature = "nalgebra")]
+pub mod imu;
+#[cfg(feature = "nalgebra")]
+pub mod kalman;
+#[cfg(feature = "nalgebra")]
+pub mod optimize;
+pub mod pid;
+#[cfg(feature = "nalgebra")]
+pub mod polynomial;
+#[cfg(feature = "nalgebra")]
+pub mod real;
+#[cfg(all(feature = "nalgebra", feature = "postcard-schema"))]
+mod schema;
+#[cfg(feature = "nalgebra")]
+pub mod seek;
+#[cfg(feature = "nalgebra")]
+pub mod sim;
+#[cfg(feature = "nalgebra")]
+pub mod ukf;
+mod uncertain;
+
+pub use either::Either;
+pub use elapsed::{Controller, Elapsed};
+#[cfg(feature = "nalgebra")]
+pub use nalgebra;
+pub use uncertain::Uncertain;

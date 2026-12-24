@@ -4,10 +4,10 @@
 use std::path::PathBuf;
 
 use anyhow::Context;
-use dds::Mat;
-use dds::control::Discrete;
-use dds::core::matlab::load_mat;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::Discrete;
+use skeg_lab::core::matlab::load_mat;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// Load a discrete-time test system (`A`, `B`, `C`, `D`, sample period 1) from
 /// the book's `DATA/` folder: `testSys_ABCD.mat` is the random 100-state,
@@ -18,7 +18,7 @@ use dds::plot::{Figure, LinePlot, Series};
 ///
 /// If the file is missing (run `git submodule update --init`) or malformed.
 pub fn load_test_system(file: &str) -> anyhow::Result<Discrete> {
-    let path = dds_examples::data_path(file);
+    let path = skeg_lab_examples::data_path(file);
     let mat = load_mat(&path).with_context(|| format!("loading {}", path.display()))?;
     Ok(Discrete::new(
         mat.matrix("A")?,
@@ -31,7 +31,7 @@ pub fn load_test_system(file: &str) -> anyhow::Result<Discrete> {
 
 /// Output figure path under `output/ch09/`.
 pub fn figure_path(name: &str) -> PathBuf {
-    dds_examples::output_path("ch09", &format!("{name}.png"))
+    skeg_lab_examples::output_path("ch09", &format!("{name}.png"))
 }
 
 /// Staircase coordinates for a sampled signal `y_k` at `t = t0 + k`, like

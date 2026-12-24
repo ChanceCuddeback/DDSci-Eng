@@ -1,0 +1,114 @@
+# Why there are two libraries
+
+December 2026. How the control and estimation code is divided, and why.
+
+## The goal
+
+All control and estimation in one place, and all middleware in
+[Surf](https://github.com/ChanceCuddeback/Surf). A controller that was designed on a computer has to run
+on a small chip without being written again.
+
+| Where | What | On |
+|---|---|---|
+| `skeg-lab` | finds and designs: data, decompositions, identification, plots | `faer`, any size, `f64`, heap |
+| `skeg` | runs: controllers, estimators, filters | `nalgebra`, fixed sizes, `f32`, no heap |
+| Surf | moves data: sensors, timestamps, waves, recording, shutdown | Embassy |
+
+`skeg` knows nothing about the other two. Surf depends on it, and `skeg-lab` does as well, to hand
+designs over.
+
+## What we looked at
+
+- **A new crate for chips (chosen).** The desktop code stays as it is and checks the new crate with
+  different code and a different matrix library.
+- **Making the existing crates `no_std`.** One code base, but `faer` needs a heap and sizes at run time.
+- **`nalgebra` for everything.** One matrix library. In a test in December 2026, it was as fast as
+  `faer` up to 100 × 100, but 3 to 5 times slower for large SVDs, and it has no eigenvectors for general
+  matrices, which DMD needs. It would also have cost the independent check.
+
+## Decisions
+
+- **No clock.** `skeg` gets the elapsed time as a number. Surf turns timestamps into it.
+- **Design in `f64`, run in `f32`.** Measured on the cart-pendulum: gains designed in `f32` were mostly
+  within 3 %, and once almost 6 times too large. The same loop ran well in `f32` with a gain from `f64`.
+- **Sampled designs only.** The continuous LQR of `skeg-lab` is unstable for the cart-pendulum at 10 Hz
+  with a low cost for the force. `skeg::design` works on sampled systems, so that cannot happen.
+- **The Riccati equation without large matrices.** Rust cannot express "twice the size of the state" as
+  the size of a matrix yet. The doubling algorithm only needs matrices of the state's size.
+- **A controller says nothing if the input is nonsense.** Repeating the last command would hide a dead
+  sensor. With Surf, `trip_if_idle` then switches the actuator off.
+- **The filter learns the command after the limit.** Otherwise, it would believe in a force that the motor
+  never had.
+
+- **Clock synchronization stays in Surf.** It estimates too, but what it estimates is the timestamps
+  themselves. Nothing without a clock could use it. The same goes for smoothing by timestamp
+  (`LowPass`, rolling windows), and for the checks that watch riders.
+- **Time at rest counts in whole microseconds.** The motion sensor code has to know when something has been
+  still for half a second. Sums of small steps in `f32` miss that by one reading now and then, and then a
+  chip and a computer would disagree.
+
+## The optimizer
+
+`skeg::optimize` finds the best plan while something runs. [OpEn](https://alphaville.github.io/optimization-engine/)
+is the example to follow. It needs a heap and `std`, so its code could not be used on a chip, but it runs
+in our tests on a computer.
+
+- **PANOC with L-BFGS, as in OpEn.** It inverts no matrices, needs little memory, and any set that has a
+  nearest point can be a limit. Interior-point methods need fewer but much more costly steps.
+- **Models are written in Rust,** and the slopes come from numbers that carry them along. OpEn generates
+  code from Python instead. That can be added later without changing the solver.
+- **Only the inputs are variables.** The states follow from a simulation. That keeps the problem small,
+  but long plans of unstable systems are hard on the numbers. For the cart-pendulum, 1 s was fine in
+  `f32`, and 1.5 s was not.
+- **Input limits always hold, others almost.** Limits on the states cost more and more until they are
+  kept (augmented Lagrangian). The answer says by how much they are broken.
+- **Steps can get longer again.** With the method from the paper they only get shorter, and in one of our
+  tests it then crawled through 20 000 iterations without getting anywhere.
+
+**How we know that it works.** `py/optimize_reference.py` solves the same problems with IPOPT, Clarabel
+and OSQP, and gets the slopes from CasADi. All 24 plans that the test makes are among those that IPOPT
+finds from 82 first guesses. 9 of them are the best one: like every solver of this kind, it finds a good
+way close to the first guess, and not always the best of all.
+
+**How many iterations?** A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
+60 random starts each, with a model that is exactly right:
+
+| Iterations per step | Upright after 8 s | Went over the end by more than 2 cm | Furthest |
+|---|---|---|---|
+| 10 | 60 of 60 | 29 | 0.62 m |
+| 20 | 60 of 60 | 13 | 0.68 m |
+| 50 | 60 of 60 | 1 | 0.46 m |
+| 100 | 60 of 60 | 0 | 0.41 m |
+
+These change a bit with any change of the last digits. In an earlier count, one of the 60 hovered around
+straight down for 7 s first. From there, all plans of 1 s cost about the same, so nothing tells it where to
+go. `suggest` helps.
+
+**How long is a step?** That matters more. With a motor of 5 N and 10 iterations per step, 5 starts with
+each of 5 pendulums, 4 of which are 10 to 20 % heavier, lighter, longer or shorter than the model says:
+
+| Steps | Upright after 15 s | Went over the end by more than 2 cm |
+|---|---|---|
+| 20 of 50 ms | 15 of 25 | 0 |
+| 30 of 25 ms | 25 of 25 | 1 |
+| 20 of 25 ms | 24 of 25 | 10 |
+| 20 of 20 ms | 0 of 25 | 10 |
+
+With 50 ms, it never catches a pendulum of another length, not even with perfect plans. With 0.4 s in all, it
+does not see that there is a way up.
+
+**What does it cost?** On an emulated Cortex-M4F, 30 steps of the cart-pendulum take about 153 000
+instructions for each iteration, and 709 000 for a plan with up to 10 of them. The longest took 1.9 million.
+For one every 25 ms, that needs a chip with
+roughly 80 to 150 MHz, at one to two cycles for each instruction. The planner keeps 2.9 KB.
+
+It was 18 times as much at first, because `libm` computes the sine of an `f32` in `f64`, and that chip does
+that in software. Models use a sine of our own now.
+
+## Later
+
+- A bias for each sensor as part of the filter.
+- Estimation with the same solver: the best explanation of the last few readings (moving horizon
+  estimation).
+- What else OpEn has: limits that are equations, more sets, and problems with parameters from Python.
+- Measurements on a real chip.

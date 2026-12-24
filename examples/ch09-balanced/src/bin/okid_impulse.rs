@@ -8,11 +8,11 @@
 //!
 //! Run: `cargo run -p ch09-balanced --bin okid_impulse`
 
-use dds::Mat;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::sysid::okid;
 use rand::{SeedableRng, rngs::StdRng};
 use rand_distr::{Distribution, StandardNormal};
+use skeg_lab::Mat;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::sysid::okid;
 
 use ch09_balanced::{channel, figure_path, load_test_system, max_markov_error, stairs};
 
@@ -32,7 +32,7 @@ fn panel(title: &str, label: &str, v: &[f64]) -> LinePlot {
         .series(
             Series::line(&t, &y)
                 .width(2)
-                .color(dds::plot::plotters::style::RGBColor(0, 0, 0)),
+                .color(skeg_lab::plot::plotters::style::RGBColor(0, 0, 0)),
         )
 }
 

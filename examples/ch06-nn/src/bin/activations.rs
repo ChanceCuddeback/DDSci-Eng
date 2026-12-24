@@ -6,9 +6,9 @@
 //! Run: `cargo run -p ch06-nn --bin activations`
 
 use ch06_nn::figure_path;
-use dds::core::grid::linspace;
-use dds::nn::Activation;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::core::grid::linspace;
+use skeg_lab::nn::Activation;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 fn main() -> anyhow::Result<()> {
     let x = linspace(-3.0, 3.0, 601);

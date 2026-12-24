@@ -1,0 +1,67 @@
+# skeg
+
+Control and estimation for small chips, in Rust. `no_std`, no heap, no `unsafe`.
+
+A skeg is the fin that keeps a surfboard on course. This one goes well with
+[surf](https://github.com/ChanceCuddeback/Surf), which moves the data, but it does not need it.
+
+```rust
+use skeg::{Controller, Elapsed};
+use skeg::pid::{Gains, Pid, Tracking};
+
+let gains = Gains { proportional: 8.0_f32, integral: 0.5, derivative: 0.0 };
+let mut heater = Pid::new(gains, 0.0, 100.0); // 0 to 100 %
+
+let reading = Tracking { target: 60.0, measured: 57.5 };
+assert_eq!(heater.step(&reading, Elapsed::START), Some(20.0));
+```
+
+> **Status:** early. The API will change, and it has not run on real hardware yet.
+
+## What is in it
+
+| Module | What | Use it when |
+|---|---|---|
+| `pid` | PID with limits, anti-windup and a smoothed derivative | you have one measurement, one actuator and no model |
+| `feedback` | state feedback (LQR) and LQG | you have a model |
+| `kalman` | Kalman filter for several sensors at different rates, extended for nonlinear models, aware of your commands | you want to know what you cannot measure directly |
+| `ukf` | unscented Kalman filter | the model is strongly curved, or you do not want to work out its derivatives |
+| `attitude` | which way is up, from a gyroscope and an accelerometer | something turns, and you want to know how it is held |
+| `imu` | finds and corrects the errors of a motion sensor | before `attitude`, with a cheap sensor |
+| `health` | notices sensors that drift, scatter or freeze | you run a `kalman` filter |
+| `filter` | Butterworth filters | readings come at a fixed rate, and a delay is fine |
+| `optimize` | model predictive control, and a solver (PANOC) for other smooth problems with limits | something has limits that you must plan for, or moves that no gain can do, and you have computing time |
+| `seek` | extremum seeking | you can measure how good it is, but not why |
+| `polynomial` | runs a model found with `SINDy` | `skeg-lab` found one in your data |
+| `design` | sampling, LQR and steady Kalman gains | you need the numbers for the above |
+| `sim` | simulated worlds, and straight-line models of them | you test all this |
+
+## Three rules
+
+1. **Design in `f64`, run in `f32`.** Most small chips compute `f64` in software. But gains that are
+   *designed* in `f32` can be off by several percent, and in bad cases by a lot more.
+2. **Design for the rate at which it runs.** A gain for continuous time can be unstable at 10 Hz.
+   `design::sample` turns a model into one with steps.
+3. **Nothing here looks at a clock.** You say how much time has passed. That way, a recording gives the
+   same result every time.
+
+If an input makes no sense, such as NaN, controllers return `None` and forget it. They never keep
+sending the last command by themselves. What the actuator does then is up to you, and off is usually
+right.
+
+## Features
+
+| Feature | What it adds |
+|---|---|
+| `nalgebra` (default) | everything but `pid` and a few small types |
+| `serde` | save and restore what filters and controllers remember |
+| `defmt` | `defmt::Format` for the data types |
+| `postcard-schema` | describes the data types to a viewer |
+| `bytes` | turns a calibration into bytes for flash, and back |
+
+## How it is tested
+
+Against formulas, against simulated worlds with a known truth, and against
+[`skeg-lab`](../skeg-lab), which computes the same things with another matrix library in another way.
+
+This is not a certified safety system.

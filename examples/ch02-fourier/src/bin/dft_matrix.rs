@@ -3,11 +3,11 @@
 //! Run: `cargo run -p ch02-fourier --bin dft_matrix`
 
 use ch02_fourier::figure_path;
-use dds::Mat;
-use dds::core::C64;
-use dds::plot::{Colormap, Figure, ImagePlot};
-use dds::spectral::{dft_matrix, fft};
-use dds_examples::timed;
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot};
+use skeg_lab::spectral::{dft_matrix, fft};
+use skeg_lab_examples::timed;
 
 fn main() -> anyhow::Result<()> {
     let n = 256;

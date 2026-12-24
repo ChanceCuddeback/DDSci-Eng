@@ -22,9 +22,9 @@ deterministic checks fix everything that is random:
   in Keras for a few seeds and export the test accuracies, a statistical
   comparison only.
 
-Parameter vectors are flattened as dds_nn::Sequential::params does: layer by
+Parameter vectors are flattened as skeg_lab_nn::Sequential::params does: layer by
 layer, weights (outputs x inputs, column-major) then biases. Images are
-flattened as dds_nn::ImageShape::index: channel by channel, column-major.
+flattened as skeg_lab_nn::ImageShape::index: channel by channel, column-major.
 
 Writes output/reference/ch06_*.npy.
 """
@@ -37,7 +37,7 @@ from scipy import io
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "reference" / "databook_python" / "DATA"
 if not (DATA / "catData_w.mat").exists():
-    DATA = ROOT / "data"  # same fallback as dds_examples::data_path
+    DATA = ROOT / "data"  # same fallback as skeg_lab_examples::data_path
 OUT = ROOT / "output" / "reference"
 OUT.mkdir(parents=True, exist_ok=True)
 arrays = {}

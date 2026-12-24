@@ -19,17 +19,17 @@
 
 use anyhow::Context;
 use ch07_dynamics::figure_path;
-use dds::Mat;
-use dds::core::matlab::load_mat;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
-use dds::sysid::{dmd, shift_pair};
+use skeg_lab::Mat;
+use skeg_lab::core::matlab::load_mat;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::sysid::{dmd, shift_pair};
 
 const NY: usize = 199;
 const NX: usize = 449;
 
 fn main() -> anyhow::Result<()> {
-    let path = dds_examples::data_path("VORTALL.mat");
+    let path = skeg_lab_examples::data_path("VORTALL.mat");
     let vort = load_mat(&path)
         .with_context(|| format!("loading {} (book data submodule)", path.display()))?
         .matrix("VORTALL")?;
@@ -115,7 +115,7 @@ fn main() -> anyhow::Result<()> {
     let mut fig = Figure::new(2, 2).panel_size(700, 340);
     for (rank, &j) in order.iter().take(4).enumerate() {
         let field = Mat::from_fn(NY, NX, |row, col| fit.modes[(row + NY * col, j)].re);
-        let (lo, hi) = dds::core::linalg::min_max(field.as_ref()).unwrap_or((-1.0, 1.0));
+        let (lo, hi) = skeg_lab::core::linalg::min_max(field.as_ref()).unwrap_or((-1.0, 1.0));
         let m = lo.abs().min(hi.abs());
         let label = if rank == 0 {
             "Mode 1 (mean flow)".to_string()

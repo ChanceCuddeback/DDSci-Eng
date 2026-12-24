@@ -1,24 +1,24 @@
 //! Problem setups shared by the Chapter 2 binaries and the Python comparison tests:
 //! the book's signals, grids and initial conditions, so both run identical cases.
-//! The algorithms themselves live in `dds::spectral`.
+//! The algorithms themselves live in `skeg_lab::spectral`.
 
 use std::f64::consts::PI;
 
-use dds::Mat;
-use dds::core::grid::arange;
-use dds::core::linalg::min_max;
-use dds::core::matlab::load_mat;
-use dds::dynamics::rk4;
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
-use dds::spectral::{Advection, Burgers, Heat, Spectrogram};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use rand_distr::StandardNormal;
+use skeg_lab::Mat;
+use skeg_lab::core::grid::arange;
+use skeg_lab::core::linalg::min_max;
+use skeg_lab::core::matlab::load_mat;
+use skeg_lab::dynamics::rk4;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::spectral::{Advection, Burgers, Heat, Spectrogram};
 
-pub use dds_examples::load_dog;
+pub use skeg_lab_examples::load_dog;
 
 /// `output/ch02/<name>`.
 pub fn figure_path(name: &str) -> std::path::PathBuf {
-    dds_examples::output_path("ch02", name)
+    skeg_lab_examples::output_path("ch02", name)
 }
 
 /// Seeded RNG, so every run draws the same noise.
@@ -194,7 +194,7 @@ pub fn quadratic_chirp() -> (f64, Vec<f64>) {
 /// The first 40 s of Beethoven's Fifth from `DATA/beethoven_40sec.mat`.
 /// Returns `(sample rate, samples)`.
 pub fn load_beethoven() -> anyhow::Result<(f64, Vec<f64>)> {
-    let path = dds_examples::data_path("beethoven_40sec.mat");
+    let path = skeg_lab_examples::data_path("beethoven_40sec.mat");
     let mat = load_mat(&path).map_err(|e| {
         anyhow::anyhow!(
             "{}: {e} (run `git submodule update --init`)",

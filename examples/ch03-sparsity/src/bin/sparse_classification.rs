@@ -12,11 +12,11 @@ use ch03_sparsity::{
     Faces, N_PEOPLE, N_TRAIN, SrcSplit, downsample_face, figure_path, mustache_mask, permutation,
     randn, rng, src_library,
 };
-use dds::Mat;
-use dds::core::linalg::pinv;
-use dds::plot::{Figure, ImagePlot, LinePlot, PALETTE, Series};
-use dds::sparse::{BpOptions, basis_pursuit, class_residuals};
 use rand::RngExt;
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::pinv;
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, PALETTE, Series};
+use skeg_lab::sparse::{BpOptions, basis_pursuit, class_residuals};
 
 fn mul(a: &Mat, x: &[f64]) -> Vec<f64> {
     (0..a.nrows())

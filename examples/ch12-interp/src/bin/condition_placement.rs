@@ -23,21 +23,21 @@
 //! the tenth sensor on `κ` drops to `O(10)` and the comparison is meaningful. The proxy
 //! does not suffer from this and reproduces the book's x37, x38, x36, x31 exactly.
 //! Code 12.5 loops over `n − jsense` candidates, which skips the last free point;
-//! `dds_interp::greedy_placement` tries them all.
+//! `skeg_lab_interp::greedy_placement` tries them all.
 
 use ch12_interp::{
     GRAY, book_gappy, figure_path, hermite_modes, index_axis, l2_error, sensor_image,
     test_function, waterfall,
 };
-use dds::Mat;
-use dds::core::stats::trapezoid_weights;
-use dds::interp::{Criterion, greedy_placement};
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::core::stats::trapezoid_weights;
+use skeg_lab::interp::{Criterion, greedy_placement};
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// Reconstruction and error after each placement.
 fn track(
-    psi: dds::MatRef<'_>,
+    psi: skeg_lab::MatRef<'_>,
     x: &[f64],
     f: &[f64],
     sensors: &[usize],

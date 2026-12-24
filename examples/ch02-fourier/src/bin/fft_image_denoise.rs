@@ -10,12 +10,12 @@
 //! Run: `cargo run -p ch02-fourier --bin fft_image_denoise`
 
 use ch02_fourier::{book_image_noise, figure_path, load_dog, rng};
-use dds::Mat;
-use dds::core::linalg::{entries, min_max, relative_error};
-use dds::core::stats::mean;
-use dds::plot::{Figure, ImagePlot};
-use dds::spectral::filter::lowpass_disk_spectrum;
-use dds::spectral::{fft2, fftshift2, ifft2_real, log_magnitude};
+use skeg_lab::Mat;
+use skeg_lab::core::linalg::{entries, min_max, relative_error};
+use skeg_lab::core::stats::mean;
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::spectral::filter::lowpass_disk_spectrum;
+use skeg_lab::spectral::{fft2, fftshift2, ifft2_real, log_magnitude};
 
 fn main() -> anyhow::Result<()> {
     let b = load_dog()?;

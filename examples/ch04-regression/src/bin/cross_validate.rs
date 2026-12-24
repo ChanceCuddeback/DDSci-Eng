@@ -16,10 +16,10 @@
 //! first box is the all-zero model; here the library has 1 to 30 terms.
 
 use ch04_regression::{apply, figure_path, pinv_fit, rand_mat, randn, rel_error, rng};
-use dds::core::grid::{arange, linspace};
-use dds::plot::plotters::style::{BLACK, RGBColor};
-use dds::plot::{BoxPlot, Figure, LinePlot, Series};
-use dds::regression::vandermonde;
+use skeg_lab::core::grid::{arange, linspace};
+use skeg_lab::plot::plotters::style::{BLACK, RGBColor};
+use skeg_lab::plot::{BoxPlot, Figure, LinePlot, Series};
+use skeg_lab::regression::vandermonde;
 
 fn main() -> anyhow::Result<()> {
     let mut r = rng(45);
@@ -98,7 +98,7 @@ fn main() -> anyhow::Result<()> {
         interp.push(ei);
         extrap.push(ee);
     }
-    let med = |v: &[f64]| dds::core::stats::median(v.iter().copied());
+    let med = |v: &[f64]| skeg_lab::core::stats::median(v.iter().copied());
     println!("terms  median interpolation error  median extrapolation error");
     for k in [1, 2, 3, 5, 10, 20, 30] {
         println!(

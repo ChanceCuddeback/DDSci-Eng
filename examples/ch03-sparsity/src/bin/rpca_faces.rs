@@ -7,9 +7,9 @@
 //! Run: `cargo run --release -p ch03-sparsity --bin rpca_faces`
 
 use ch03_sparsity::{Faces, figure_path};
-use dds::plot::{Figure, ImagePlot};
-use dds::sparse::{RpcaOptions, rpca};
-use dds_examples::timed;
+use skeg_lab::plot::{Figure, ImagePlot};
+use skeg_lab::sparse::{RpcaOptions, rpca};
+use skeg_lab_examples::timed;
 
 fn main() -> anyhow::Result<()> {
     let f = Faces::load()?;
@@ -19,12 +19,12 @@ fn main() -> anyhow::Result<()> {
         "{} iterations, converged {}; {} of {} entries of S are nonzero",
         out.iterations,
         out.converged,
-        dds::core::linalg::entries(out.sparse.as_ref())
+        skeg_lab::core::linalg::entries(out.sparse.as_ref())
             .filter(|v| *v != 0.0)
             .count(),
         x.nrows() * x.ncols()
     );
-    let col = |m: &dds::Mat, k: usize| m.col(k).iter().copied().collect::<Vec<_>>();
+    let col = |m: &skeg_lab::Mat, k: usize| m.col(k).iter().copied().collect::<Vec<_>>();
     let mut fig = Figure::new(4, 3).panel_size(280, 320);
     // Four of the notebook's examples (1-based image numbers 3, 4, 14, 17).
     for k in [2, 3, 13, 16] {

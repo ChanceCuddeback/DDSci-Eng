@@ -17,11 +17,11 @@
 //!
 //! Run: `cargo run --release -p ch11-rl --bin maze_traces`
 
-use dds::plot::{Figure, LinePlot, Series};
-use dds_rl::{
+use rand::{SeedableRng, rngs::StdRng};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab_rl::{
     GridWorld, TabularConfig, Trace, Training, n_step_sarsa, rollout, sarsa, sarsa_lambda,
 };
-use rand::{SeedableRng, rngs::StdRng};
 
 const RUNS: u64 = 50;
 const EPISODES: usize = 50;
@@ -105,7 +105,7 @@ fn main() -> anyhow::Result<()> {
         plot = plot.series(Series::line(&episodes, &mean).label(*name));
     }
 
-    let path = dds_examples::output_path("ch11", "maze_traces.png");
+    let path = skeg_lab_examples::output_path("ch11", "maze_traces.png");
     Figure::new(1, 1)
         .panel_size(800, 450)
         .panel(plot)

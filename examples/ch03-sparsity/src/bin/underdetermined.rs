@@ -8,9 +8,9 @@
 //! Run: `cargo run -p ch03-sparsity --bin underdetermined`
 
 use ch03_sparsity::{figure_path, randn, randn_mat, rng};
-use dds::core::linalg::pinv;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::sparse::{BpOptions, basis_pursuit};
+use skeg_lab::core::linalg::pinv;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::sparse::{BpOptions, basis_pursuit};
 
 /// Bar heights of a histogram with the notebook's bins: width 0.01 on [-0.105, 0.105).
 fn histogram(v: &[f64]) -> (Vec<f64>, Vec<f64>) {
@@ -45,7 +45,7 @@ fn main() -> anyhow::Result<()> {
     );
     println!("L2: {} nonzeros, ‖s‖₁ = {:.3}", nnz(&l2), norm1(&l2));
 
-    let red = dds::plot::PALETTE[1];
+    let red = skeg_lab::plot::PALETTE[1];
     let (c1, h1) = histogram(&l1.x);
     let (c2, h2) = histogram(&l2);
     let top = h1.iter().chain(&h2).fold(0.0_f64, |a, &b| a.max(b));

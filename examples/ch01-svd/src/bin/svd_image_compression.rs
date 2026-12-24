@@ -5,10 +5,10 @@
 //!
 //! Run: `cargo run -p ch01-svd --bin svd_image_compression`
 
-use dds::core::linalg::relative_error;
-use dds::decomp::Svd;
-use dds::plot::{Figure, ImagePlot, LinePlot, Series};
-use dds_examples::{output_path, timed};
+use skeg_lab::core::linalg::relative_error;
+use skeg_lab::decomp::Svd;
+use skeg_lab::plot::{Figure, ImagePlot, LinePlot, Series};
+use skeg_lab_examples::{output_path, timed};
 
 const RANKS: [usize; 3] = [5, 20, 100];
 

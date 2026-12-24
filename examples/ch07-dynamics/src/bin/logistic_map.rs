@@ -14,9 +14,9 @@
 //! Run: `cargo run --release -p ch07-dynamics --bin logistic_map`
 
 use ch07_dynamics::figure_path;
-use dds::dynamics::systems::logistic;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::dynamics::systems::logistic;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 /// `(β, x)` pairs of the attracting set for `β = start, start + step, … < end`.
 fn attracting_set(start: f64, end: f64, step: f64) -> (Vec<f64>, Vec<f64>) {

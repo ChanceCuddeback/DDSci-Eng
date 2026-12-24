@@ -14,7 +14,7 @@
 //! but it is not as clean as its Fig. 11.3 suggests.
 //!
 //! Differences from the book: `ode45` is replaced by integrating-factor RK4
-//! (`dds_spectral::Schrodinger`, agreeing with tight-tolerance `odeint` to ~1e-8); the 3-D surfaces of Fig. 11.2 are
+//! (`skeg_lab_spectral::Schrodinger`, agreeing with tight-tolerance `odeint` to ~1e-8); the 3-D surfaces of Fig. 11.2 are
 //! drawn as images of `|u(x, t)|`. The notebook (`CH11_SEC02_1`) uses
 //! `t = np.arange(0, 20, .2)`, i.e. 100 snapshots without `t = 20`; this follows the
 //! book's 101. POD modes of complex data are defined up to a phase: each is rotated
@@ -27,11 +27,11 @@
 //! Run: `cargo run -p ch11-rom --bin harmonic_oscillator`
 
 use ch11_rom::{Simulation, column, figure_path, fix_phase, harmonic_oscillator};
-use dds::Mat;
-use dds::core::C64;
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
-use dds::rom::{GalerkinRom, Pod, gauss_hermite};
-use dds_examples::timed;
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab::rom::{GalerkinRom, Pod, gauss_hermite};
+use skeg_lab_examples::timed;
 
 /// `|u|` on `|x| ≤ 8`, x across and t upward.
 fn field_image(sim: &Simulation) -> Mat {
@@ -51,7 +51,7 @@ fn energy_panel(pod: &Pod<C64>, title: &str) -> LinePlot {
         .y_label("100 sigma_k / sum sigma")
         .series(
             Series::points(&idx, &pct)
-                .color(dds::plot::plotters::style::BLACK)
+                .color(skeg_lab::plot::plotters::style::BLACK)
                 .width(4),
         )
 }

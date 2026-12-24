@@ -5,11 +5,11 @@
 //! are much further away.
 
 use ch04_regression::{figure_path, randn, rng};
-use dds::core::grid::arange;
-use dds::core::stats::{histogram, trapezoid};
-use dds::plot::{Figure, LinePlot, Series};
-use dds::regression::kl_divergence;
 use rand::RngExt;
+use skeg_lab::core::grid::arange;
+use skeg_lab::core::stats::{histogram, trapezoid};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::regression::kl_divergence;
 
 fn main() -> anyhow::Result<()> {
     let n = 10_000;

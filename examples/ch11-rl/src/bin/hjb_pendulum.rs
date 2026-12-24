@@ -5,7 +5,7 @@
 //! less than the `mgl ≈ 9.8 N·m` needed to lift it directly, so reaching the top
 //! takes several pumping swings. LQR, designed on the linearization at the top
 //! and clipped to the torque limit, only works close to upright. Solving the HJB
-//! equation on the whole `(θ, θ̇)` state space (`dds_rl::hjb`) gives a global
+//! equation on the whole `(θ, θ̇)` state space (`skeg_lab_rl::hjb`) gives a global
 //! feedback law that pumps energy, swings up and balances: the bang-bang policy
 //! map shows the switching curves that do it.
 //!
@@ -24,12 +24,12 @@
 
 use std::f64::consts::{PI, TAU};
 
-use dds::Mat;
-use dds::control::lqr;
-use dds::dynamics::rk4_step;
-use dds::dynamics::systems::Pendulum;
-use dds::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
-use dds_rl::{Axis, Grid2, HjbConfig, solve_hjb};
+use skeg_lab::Mat;
+use skeg_lab::control::lqr;
+use skeg_lab::dynamics::rk4_step;
+use skeg_lab::dynamics::systems::Pendulum;
+use skeg_lab::plot::{Colormap, Figure, ImagePlot, LinePlot, Series};
+use skeg_lab_rl::{Axis, Grid2, HjbConfig, solve_hjb};
 
 const U_MAX: f64 = 3.0;
 const OMEGA_MAX: f64 = 10.0;
@@ -165,7 +165,7 @@ fn main() -> anyhow::Result<()> {
     let policy_map = map(&|k| hjb.node_control(k));
 
     let (_, lq, hj) = &runs[1];
-    let path = dds_examples::output_path("ch11", "hjb_pendulum.png");
+    let path = skeg_lab_examples::output_path("ch11", "hjb_pendulum.png");
     Figure::new(2, 2)
         .panel_size(560, 400)
         .panel(

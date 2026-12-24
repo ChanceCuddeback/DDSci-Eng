@@ -17,12 +17,12 @@
 
 use std::f64::consts::TAU;
 
-use dds::Mat;
-use dds::control::{StateSpace, gram_ctrb, gram_obsv};
-use dds::core::faer::Side;
-use dds::core::linalg::inv;
-use dds::plot::plotters::style::RGBColor;
-use dds::plot::{Figure, LinePlot, Series};
+use skeg_lab::Mat;
+use skeg_lab::control::{StateSpace, gram_ctrb, gram_obsv};
+use skeg_lab::core::faer::Side;
+use skeg_lab::core::linalg::inv;
+use skeg_lab::plot::plotters::style::RGBColor;
+use skeg_lab::plot::{Figure, LinePlot, Series};
 
 use ch09_balanced::figure_path;
 
@@ -34,7 +34,7 @@ fn mat(rows: &[&[f64]]) -> Mat {
 fn sqrtm(w: &Mat) -> anyhow::Result<Mat> {
     let evd = w
         .self_adjoint_eigen(Side::Lower)
-        .map_err(dds::Error::from)?;
+        .map_err(skeg_lab::Error::from)?;
     let (u, s) = (evd.U(), evd.S().column_vector());
     let n = w.nrows();
     Ok(Mat::from_fn(n, n, |i, j| {
@@ -68,7 +68,7 @@ fn main() -> anyhow::Result<()> {
 
     // Eq. 9.16: eigenvectors of Wc Wo, largest eigenvalue first, sign fixed so
     // the first entry of each is positive (as in the notebook).
-    let evd = (&wc * &wo).eigen().map_err(dds::Error::from)?;
+    let evd = (&wc * &wo).eigen().map_err(skeg_lab::Error::from)?;
     let mut order: Vec<usize> = (0..2).collect();
     let lambda: Vec<f64> = evd.S().column_vector().iter().map(|z| z.re).collect();
     order.sort_by(|&a, &b| lambda[b].total_cmp(&lambda[a]));

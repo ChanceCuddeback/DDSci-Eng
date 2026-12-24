@@ -5,10 +5,10 @@
 //! Run: `cargo run -p ch02-fourier --bin gibbs_movie` (writes `output/ch02/gibbs_movie.gif`)
 
 use ch02_fourier::{figure_path, square_wave};
-use dds::plot::plotters::style::{BLACK, RGBColor};
-use dds::plot::{Animation, Figure, LinePlot, Series};
-use dds::spectral::FourierSeries;
-use dds_examples::timed;
+use skeg_lab::plot::plotters::style::{BLACK, RGBColor};
+use skeg_lab::plot::{Animation, Figure, LinePlot, Series};
+use skeg_lab::spectral::FourierSeries;
+use skeg_lab_examples::timed;
 
 fn main() -> anyhow::Result<()> {
     let sq = square_wave(10.0);

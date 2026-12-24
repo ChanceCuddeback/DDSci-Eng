@@ -6,9 +6,9 @@
 //! Run: `cargo run -p ch02-fourier --bin spectrogram_chirp`
 
 use ch02_fourier::{figure_path, quadratic_chirp, spectrogram_image};
-use dds::core::grid::arange;
-use dds::plot::{Figure, LinePlot, Series};
-use dds::spectral::{fftfreq, psd, spectrogram};
+use skeg_lab::core::grid::arange;
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::spectral::{fftfreq, psd, spectrogram};
 
 fn main() -> anyhow::Result<()> {
     let (fs, x) = quadratic_chirp();

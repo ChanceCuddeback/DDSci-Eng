@@ -7,7 +7,7 @@
 //! (96.4% of `Σσ`; the book says 95-96%). About 60 and 200 Fourier modes exceed 1e-3 of
 //! the peak spectrum, the book's "approximately 50 and 200".
 //! Projecting the NLS onto the leading `r` modes gives an `r`-dimensional ODE
-//! (`dds_rom::GalerkinRom`): `r = 1` reproduces the closed form of Eq. 11.36 and
+//! (`skeg_lab_rom::GalerkinRom`): `r = 1` reproduces the closed form of Eq. 11.36 and
 //! `r = 2` the system of Eq. 11.43. The ROMs are compared with the full simulation at
 //! 101 times, five times denser than the snapshots used to build them.
 //!
@@ -28,14 +28,14 @@ use std::f64::consts::PI;
 use ch11_rom::{
     Simulation, column, figure_path, fix_phase, rom_prediction, soliton, soliton_times, waterfall,
 };
-use dds::Mat;
-use dds::core::C64;
-use dds::core::grid::linspace;
-use dds::plot::plotters::style::{BLACK, BLUE, GREEN, RED, RGBColor};
-use dds::plot::{Figure, LinePlot, Series};
-use dds::rom::{Pod, simpson_weights};
-use dds::spectral::{CMat, fftshift};
-use dds_examples::timed;
+use skeg_lab::Mat;
+use skeg_lab::core::C64;
+use skeg_lab::core::grid::linspace;
+use skeg_lab::plot::plotters::style::{BLACK, BLUE, GREEN, RED, RGBColor};
+use skeg_lab::plot::{Figure, LinePlot, Series};
+use skeg_lab::rom::{Pod, simpson_weights};
+use skeg_lab::spectral::{CMat, fftshift};
+use skeg_lab_examples::timed;
 
 /// `|û(k, t)|`, fftshifted, as columns, and the shifted wavenumbers.
 fn spectrum(sim: &Simulation) -> (Vec<f64>, Mat) {
@@ -110,7 +110,7 @@ fn main() -> anyhow::Result<()> {
     let (k, spec1) = spectrum(&s1);
     let (_, spec2) = spectrum(&s2);
     for (name, spec) in [("N = 1", &spec1), ("N = 2", &spec2)] {
-        let peak = dds::core::linalg::max_abs(spec.as_ref());
+        let peak = skeg_lab::core::linalg::max_abs(spec.as_ref());
         let active = |tol: f64| {
             (0..spec.nrows())
                 .filter(|&i| (0..spec.ncols()).any(|j| spec[(i, j)] > tol * peak))
