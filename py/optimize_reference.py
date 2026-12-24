@@ -9,7 +9,7 @@ tests need no Python. `--check` compares the file with fresh answers instead of 
 * Estimates: IPOPT again, on the readings of the same pendulum.
 * Convex problems: Clarabel and OSQP through CVXPY. Both have to agree before they are written.
 
-The model, the costs and the numbers have to match crates/skeg/tests/common/cart.rs.
+The model, the costs and the numbers have to match crates/skeg/examples/cart_pole/model.rs.
 
     pip install casadi cvxpy numpy
     python py/optimize_reference.py

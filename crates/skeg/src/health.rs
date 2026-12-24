@@ -35,6 +35,7 @@ use nalgebra::ComplexField;
 use num_traits::float::FloatCore;
 
 use crate::{
+    Controller, Elapsed,
     kalman::{Verdict, limit},
     real::{Real, real},
 };
@@ -187,15 +188,31 @@ impl<T: Real, const S: usize> Health<T, S> {
     }
 }
 
-impl<T, const S: usize> Health<T, S> {
-    /// What has been seen of each sensor since it was last judged, for a recording.
-    pub const fn tallies(&self) -> &[Tally<T>; S] {
-        &self.tallies
+/// What [`Health`] remembers: what has been seen of each sensor since it was last judged.
+// `serde` has nothing for arrays of any length.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct HealthState<T, const S: usize>(heapless::Vec<Tally<T>, S>);
+
+/// So that a middleware can run it behind a filter, such as `surf::control::Timed`.
+impl<T: Real, const S: usize> Controller for Health<T, S> {
+    type Scalar = T;
+    type Input = Verdict<T>;
+    /// `None` most of the time, because there is nothing new to report.
+    type Output = Option<Report>;
+    type State = HealthState<T, S>;
+
+    /// Like [`judge`](Self::judge), whatever the time is.
+    fn step(&mut self, verdict: &Verdict<T>, _: Elapsed<T>) -> Option<Option<Report>> {
+        Some(self.judge(verdict))
     }
 
-    /// Goes back to what was seen earlier.
-    pub fn restore(&mut self, tallies: impl IntoIterator<Item = Tally<T>>) {
-        for (tally, saved) in self.tallies.iter_mut().zip(tallies) {
+    fn state(&self) -> Self::State {
+        HealthState(self.tallies.iter().copied().collect())
+    }
+
+    fn restore(&mut self, state: Self::State) {
+        for (tally, saved) in self.tallies.iter_mut().zip(state.0) {
             *tally = saved;
         }
     }

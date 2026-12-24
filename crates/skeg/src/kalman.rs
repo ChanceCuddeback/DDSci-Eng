@@ -4,7 +4,7 @@
 //! state evolves, and a [`SensorModel`] per sensor that says what it measures and how noisy it is.
 //!
 //! ```
-//! use skeg::{Either, Elapsed};
+//! use skeg::{Controller, Either, Elapsed};
 //! use skeg::kalman::{Estimate, Kalman, LinearMotion, ScalarSensor};
 //! use skeg::nalgebra::{Matrix2, RowVector2, Vector2};
 //!
@@ -21,12 +21,13 @@
 //!
 //! filter.step(&Either::First(3.0), Elapsed::START);
 //! // 20 ms later.
-//! let estimate = filter.step(&Either::Second(1.0), Elapsed::seconds(0.02)).estimate;
+//! let fused = filter.step(&Either::Second(1.0), Elapsed::seconds(0.02)).expect("a valid time");
+//! let estimate = fused.estimate;
 //! assert!((estimate.mean[0] - 3.02).abs() < 0.01);
 //! assert!(estimate.sigma(1) < 0.051);
 //! ```
 //!
-//! The filter has no clock. You say how much time has passed. `surf::kalman::Kalman` does that for
+//! The filter has no clock. You say how much time has passed. `surf::control::Timed` does that for
 //! you, from the timestamps of its readings.
 //!
 //! # Commands
@@ -67,14 +68,13 @@
 //! level that the timing allows. (This is known as a Schmidt-Kalman filter.) It costs
 //! extra work only for readings that state an error.
 //!
-//! The state is a plain vector. Orientation in 3D does not fit in one. There is
-//! [`AttitudeFilter`](crate::attitude::AttitudeFilter) for that.
+//! The state is a plain vector. Orientation in 3D does not fit in one and needs a filter of its own.
 
 use nalgebra::{RowSVector, SMatrix, SVector};
 use num_traits::float::FloatCore;
 
 use crate::{
-    Either, Elapsed, Uncertain,
+    Controller, Either, Elapsed, Uncertain,
     real::{Real, real, symmetric},
 };
 
@@ -267,7 +267,7 @@ impl<T: Real, const N: usize> Motion<T, N> for LinearMotion<T, N> {
 /// same until you [change](Self::set_command) it, which is what a motor driver does.
 ///
 /// ```
-/// use skeg::Elapsed;
+/// use skeg::{Controller, Elapsed};
 /// use skeg::kalman::{Actuated, Estimate, Kalman, LinearMotion, ScalarSensor};
 /// use skeg::nalgebra::{Matrix2, RowVector2, Vector1, Vector2};
 ///
@@ -564,9 +564,11 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
     }
 }
 
-/// The surprise that `values` Gaussian numbers exceed as rarely as one Gaussian number
-/// exceeds `sigmas` on one side (Wilson and Hilferty's approximation).
-pub(crate) fn limit<T: Real>(sigmas: T, values: usize) -> T {
+/// The surprise that is too much for `values` numbers, to judge readings in a filter of your own.
+///
+/// `values` Gaussian numbers exceed it as rarely as one Gaussian number exceeds `sigmas` on one side
+/// (Wilson and Hilferty's approximation, which is within 3 % for `sigmas` up to 3).
+pub fn limit<T: Real>(sigmas: T, values: usize) -> T {
     let n = real::<T>(values as f64);
     let spread = real::<T>(2.0 / 9.0) / n;
     let root = T::one() - spread + sigmas * nalgebra::ComplexField::sqrt(spread);
@@ -693,6 +695,21 @@ impl<T, const N: usize, A: SensorModel<T, N>, B: SensorModel<T, N>> SensorModel<
     }
 }
 
+/// What a [`Kalman`] filter remembers. `S` is what its sensors [share](SensorModel::Shared).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "T: nalgebra::Scalar + serde::Serialize, S: serde::Serialize",
+        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, S: serde::Deserialize<'de>"
+    ))
+)]
+pub struct KalmanState<T, const N: usize, S> {
+    pub(crate) estimate: Estimate<T, N>,
+    pub(crate) shared: S,
+}
+
 /// A Kalman filter. See the [module docs](self).
 ///
 /// Readings must come in the order in which they were taken.
@@ -725,13 +742,6 @@ impl<T: Real, const N: usize, P, S: SensorModel<T, N>> Kalman<T, N, P, S> {
     /// What the filter remembers of the errors that its sensors repeat.
     pub const fn shared(&self) -> &S::Shared {
         &self.shared
-    }
-
-    /// Goes back to an earlier [`estimate`](Self::estimate) and what was
-    /// [`shared`](Self::shared) then.
-    pub fn restore(&mut self, estimate: Estimate<T, N>, shared: S::Shared) {
-        self.estimate = estimate;
-        self.shared = shared;
     }
 }
 
@@ -770,8 +780,8 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
         self.advance(dt).0
     }
 
-    /// Uses a reading, and says what is known at its time.
-    pub fn step(&mut self, value: &S::Value, time: Elapsed<T>) -> Fused<T, N> {
+    /// Uses a reading, and says what is known at its time. The time has to be valid.
+    pub(crate) fn fuse(&mut self, value: &S::Value, time: Elapsed<T>) -> Fused<T, N> {
         let (estimate, transition) = self.advance(time.since_last);
         let prediction = Prediction {
             estimate: &estimate,
@@ -815,6 +825,40 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
             // Randomness builds up over half the error on average.
             spread: unforeseen + step.noise * real::<T>(0.5),
         }
+    }
+}
+
+impl<T, const N: usize, P, S> Controller for Kalman<T, N, P, S>
+where
+    T: Real,
+    P: Motion<T, N>,
+    S: SensorModel<T, N>,
+{
+    const COUNTS_TIMING: bool = true;
+
+    type Scalar = T;
+    type Input = S::Value;
+    type Output = Fused<T, N>;
+    type State = KalmanState<T, N, S::Shared>;
+
+    /// Uses a reading, and says what is known at its time.
+    ///
+    /// `None` only if the time makes no sense. A reading that is NaN is not [accepted](Verdict::accepted),
+    /// but the estimate moves on.
+    fn step(&mut self, value: &S::Value, time: Elapsed<T>) -> Option<Fused<T, N>> {
+        time.is_valid().then(|| self.fuse(value, time))
+    }
+
+    fn state(&self) -> Self::State {
+        KalmanState {
+            estimate: self.estimate,
+            shared: self.shared,
+        }
+    }
+
+    fn restore(&mut self, state: Self::State) {
+        self.estimate = state.estimate;
+        self.shared = state.shared;
     }
 }
 

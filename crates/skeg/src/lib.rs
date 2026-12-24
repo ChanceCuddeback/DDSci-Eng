@@ -2,8 +2,6 @@
 #![no_std]
 
 #[cfg(feature = "nalgebra")]
-pub mod attitude;
-#[cfg(feature = "nalgebra")]
 pub mod design;
 mod either;
 mod elapsed;
@@ -13,8 +11,6 @@ pub mod feedback;
 pub mod filter;
 #[cfg(feature = "nalgebra")]
 pub mod health;
-#[cfg(feature = "nalgebra")]
-pub mod imu;
 #[cfg(feature = "nalgebra")]
 pub mod kalman;
 #[cfg(feature = "nalgebra")]

@@ -3,7 +3,7 @@
 //! right here.
 #![cfg(feature = "nalgebra")]
 
-#[path = "common/cart.rs"]
+#[path = "../examples/cart_pole/model.rs"]
 mod cart;
 
 use std::collections::HashMap;

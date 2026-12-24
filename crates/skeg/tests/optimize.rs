@@ -1,7 +1,7 @@
 //! The solver against formulas, and swinging up a pendulum in a simulated world.
 #![cfg(feature = "nalgebra")]
 
-#[path = "common/cart.rs"]
+#[path = "../examples/cart_pole/model.rs"]
 mod cart;
 
 use core::task::Poll;
