@@ -176,7 +176,9 @@ impl<S: Real, const M: usize, const H: usize, const C: usize> MpcState<S, M, H, 
 ///   are equally good, so no small change helps, and it may stay there for long. [`suggest`](Self::suggest) a push.
 /// - **A plan that ran out of time may break the [other limits](Task::excess).** It only keeps those of
 ///   the inputs for sure. Look at [`Decision::excess`], and do not rely on this for safety.
-/// - **It does not know how wrong the model is.** Leave some room at all limits.
+/// - **It does not know how wrong the model is.** Leave some room at all limits, and use short steps, because
+///   it only notices an error at the next one. More iterations do not help against that. Try it in a
+///   simulation whose parameters are 10 % off.
 /// - **Long plans of unstable systems** are hard on the numbers, because a small change at first makes a
 ///   large one at the end. Plan about as long as the system takes to react, and not much longer.
 #[derive(Clone, Copy, Debug)]

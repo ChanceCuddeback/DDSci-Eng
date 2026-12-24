@@ -71,7 +71,7 @@ finds from 82 first guesses. 9 of them are the best one: like every solver of th
 way close to the first guess, and not always the best of all.
 
 **How many iterations?** A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
-60 random starts each:
+60 random starts each, with a model that is exactly right:
 
 | Iterations per step | Upright after 8 s | Went over the end by more than 2 cm | Furthest |
 |---|---|---|---|
@@ -82,6 +82,19 @@ way close to the first guess, and not always the best of all.
 
 The one that was late hovered around straight down for 7 s and was up after 9 s. From there, all plans of
 1 s cost about the same, so nothing tells it where to go. `suggest` helps.
+
+**How long is a step?** That matters more. With a motor of 5 N and 10 iterations per step, 5 starts with
+each of 5 pendulums, 4 of which are 10 to 20 % heavier, lighter, longer or shorter than the model says:
+
+| Steps | Upright after 15 s | Went over the end by more than 2 cm |
+|---|---|---|
+| 20 of 50 ms | 15 of 25 | 0 |
+| 30 of 25 ms | 25 of 25 | 0 |
+| 20 of 25 ms | 25 of 25 | 7 |
+| 20 of 20 ms | 0 of 25 | 9 |
+
+With 50 ms, it never catches a pendulum of another length, not even with perfect plans. With 0.4 s in all, it
+does not see that there is a way up.
 
 ## Later
 
