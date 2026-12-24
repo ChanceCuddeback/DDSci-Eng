@@ -6,6 +6,7 @@ tests need no Python. `--check` compares the file with fresh answers instead of 
 * Slopes: CasADi's algorithmic differentiation, against the numbers with slopes in skeg.
 * Plans: IPOPT, an interior-point method, on the same swing-up task. It gets the states as variables
   too (multiple shooting), and exact second derivatives. skeg has neither.
+* Estimates: IPOPT again, on the readings of the same pendulum.
 * Convex problems: Clarabel and OSQP through CVXPY. Both have to agree before they are written.
 
 The model, the costs and the numbers have to match crates/skeg/tests/common/cart.rs.
@@ -161,6 +162,57 @@ for name, limit in {
     answers[f"{name}.matrix"] = q_matrix
     answers[f"{name}.vector"] = q_vector
     answers[f"{name}.best"] = first
+
+# --- Estimates: the most likely explanation of some readings ---------------------------------
+# Position in m and angle in rad, with their noise. A random force in N and a random change of the
+# turning rate in rad/s act in each step.
+READINGS, SENSORS, PUSHES = 8, np.array([0.005, 0.01]), np.array([0.5, 0.1])
+GUESS, SPREAD = np.array([0.1, 0.0, 0.2, 0.0]), np.array([0.2, 1.0, 0.3, 2.0])
+# (start, whether one reading is wrong, end of the rail)
+for i, (from_, is_wrong, rail) in enumerate(
+    [
+        ([0.0, 0.5, 0.1, 0.5], False, 10.0),
+        ([0.0, 0.5, 0.1, 0.5], True, 10.0),
+        ([0.1, 1.0, 0.1, 1.0], False, 0.2),
+    ]
+):
+    forces = random.normal(size=READINGS) * 2
+    seen, truth = [], np.array(from_)
+    for k in range(READINGS):
+        if k:
+            truth = np.array(advance(truth, forces[k] + PUSHES[0] * random.normal())).ravel()
+            truth[3] += PUSHES[1] * random.normal()
+        if rail < 1:  # It bumps into the end and stays there.
+            truth[0] = min(truth[0], rail)
+        seen.append(truth[[0, 2]] + SENSORS * random.normal(size=2))
+    seen = np.array(seen)
+    if is_wrong:
+        seen[5, 1] += 1.5
+    opti = ca.Opti()
+    states, pushes = opti.variable(4, READINGS), opti.variable(2, READINGS)
+    total = ca.sumsqr((states[:, 0] - GUESS) / SPREAD) / 2
+    opti.subject_to(pushes[:, 0] == 0)
+    for k in range(READINGS):
+        if k:
+            after_ = advance(states[:, k - 1], forces[k] + PUSHES[0] * pushes[0, k])
+            opti.subject_to(states[:, k] == after_ + ca.vertcat(0, 0, 0, PUSHES[1] * pushes[1, k]))
+        total += ca.sumsqr(pushes[:, k]) / 2
+        off = (states[[0, 2], k] - seen[k]) / SENSORS
+        # Readings that are off by much more than 2.5 standard deviations pull no harder.
+        for j in range(2):
+            total += 2.5**2 * (ca.sqrt(1 + (off[j] / 2.5) ** 2) - 1) if is_wrong else off[j] ** 2 / 2
+        opti.subject_to(opti.bounded(-rail, states[0, k], rail))
+        opti.set_initial(states[:, k], [seen[k, 0], 0, seen[k, 1], 0])
+    opti.minimize(total)
+    opti.solver("ipopt", {"print_time": False}, {"print_level": 0, "tol": 1e-11, "sb": "yes"})
+    solution = opti.solve()
+    best = solution.value(states)
+    assert (best[0].max() > rail - 1e-6) == (rail < 1), "the rail has to matter, or it proves nothing"
+    answers[f"seen{i}.settings"] = [float(is_wrong), rail]
+    answers[f"seen{i}.forces"] = forces
+    answers[f"seen{i}.readings"] = seen
+    answers[f"seen{i}.states"] = best.T
+    print(f"seen {i}: cost {solution.value(total):.6f}, reaches {best[0].max():.4f} m, off by {best[:, -1] - truth}")
 
 # --- Write or compare ---------------------------------------------------------------------
 fresh = {name: np.asarray(value, dtype=float).ravel() for name, value in answers.items()}

@@ -67,7 +67,7 @@ impl<S: Real> Task<S, 4, 1, 2> for SwingUp {
         Range::within(skeg::real::real(self.force))
     }
 
-    fn excess<T: Number<S>>(&self, x: &Vector4<T>, _: &Vector1<T>) -> Vector2<T> {
+    fn excess<T: Number<S>>(&self, _: usize, x: &Vector4<T>, _: &Vector1<T>) -> Vector2<T> {
         let rail = T::constant(self.rail);
         Vector2::new(x[0] - rail, -x[0] - rail)
     }

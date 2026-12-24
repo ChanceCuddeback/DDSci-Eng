@@ -9,8 +9,11 @@ use skeg::{
     Controller, Elapsed,
     nalgebra::{SMatrix, Vector1, Vector2, Vector3, Vector4, try_convert},
     optimize::{
-        Mpc, Number, Objective, Panoc, Progress, Shooting, Slope, Status, Task,
-        sets::{Ball, Everything, Range, Set, Shares},
+        Limit, Mpc, Number, Objective, Optimizer, Panoc, Problem, Progress, Shooting, Slope,
+        Status, Task,
+        sets::{
+            Ball, Both, Budget, Choice, Cone, Everything, HalfSpace, Plane, Range, Set, Shares,
+        },
     },
     real::{Real, real},
     sim::rk4,
@@ -138,6 +141,39 @@ fn sets_find_the_nearest_point() {
     check(&Shares { total: 2.0 }, |x| {
         x.min() >= 0.0 && (x.sum() - 2.0).abs() < 1e-12
     });
+    let direction = Vector3::new(1.0, -2.0, 0.5);
+    let half = HalfSpace {
+        direction,
+        most: 0.7,
+    };
+    check(&half, |x| x.dot(&direction) <= 0.7 + 1e-12);
+    let plane = Plane {
+        direction,
+        value: 0.7,
+    };
+    check(&plane, |x| (x.dot(&direction) - 0.7).abs() < 1e-12);
+    check(&Cone { slope: 0.6 }, |x| {
+        x.xy().norm() <= 0.6 * x[2] + 1e-12
+    });
+    check(&Budget { most: 1.5 }, |x| x.lp_norm(1) <= 1.5 + 1e-12);
+    let both = Both::<_, _, 2, 1> {
+        first: Budget { most: 1.0 },
+        rest: Range::within(0.5),
+    };
+    check(&both, |x| {
+        x.xy().lp_norm(1) <= 1.0 + 1e-12 && x[2].abs() <= 0.5
+    });
+}
+
+/// A set of points has holes, so all points have to be compared.
+#[test]
+fn a_choice_takes_the_nearest_point() {
+    let points = [[0.0, 0.0], [1.0, 0.0], [0.0, 2.0]].map(Vector2::from);
+    for (from, to) in [([0.4, 0.3], 0), ([0.6, 0.3], 1), ([0.5, 1.4], 2)] {
+        let mut point = Vector2::from(from);
+        Choice { points }.project(&mut point);
+        assert_eq!(point, points[to]);
+    }
 }
 
 #[test]
@@ -206,7 +242,7 @@ impl<S: Real> Task<S, 1, 1, 1> for Wall {
     fn allowed(&self) -> impl Set<S, 1> {
         Everything
     }
-    fn excess<T: Number<S>>(&self, x: &Vector1<T>, _: &Vector1<T>) -> Vector1<T> {
+    fn excess<T: Number<S>>(&self, _: usize, x: &Vector1<T>, _: &Vector1<T>) -> Vector1<T> {
         Vector1::new(x[0] - T::constant(self.0))
     }
 }
@@ -553,4 +589,170 @@ fn it_steers_a_thrust_within_a_circle() {
         state = Boat.next(&state, &decision.input);
     }
     assert!(state.norm() < 0.02, "{state}");
+}
+
+/// Problem 71 of the collection by Hock and Schittkowski, which most solvers are tested with. Their
+/// book has the answer.
+struct Famous;
+
+impl<S: Real> Problem<S, 4, 2> for Famous {
+    fn cost<T: Number<S>>(&self, x: &Vector4<T>) -> T {
+        x[0] * x[3] * (x[0] + x[1] + x[2]) + x[2]
+    }
+    fn allowed(&self) -> impl Set<S, 4> {
+        Range::new(Vector4::repeat(real(1.0)), Vector4::repeat(real(5.0)))
+    }
+    fn excess<T: Number<S>>(&self, x: &Vector4<T>) -> Vector2<T> {
+        // At least 25, and exactly 40.
+        let product = T::constant(25.0) - x[0] * x[1] * x[2] * x[3];
+        Vector2::new(
+            product,
+            x.map(Number::<S>::squared).sum() - T::constant(40.0),
+        )
+    }
+    fn limit(&self, row: usize) -> Limit {
+        [Limit::NotAbove, Limit::Zero][row]
+    }
+}
+
+/// The problem of Rosen and Suzuki. Its answer has no fractions.
+struct RosenSuzuki;
+
+impl<S: Real> Problem<S, 4, 3> for RosenSuzuki {
+    fn cost<T: Number<S>>(&self, x: &Vector4<T>) -> T {
+        let c = T::constant;
+        x[0].squared() + x[1].squared() + x[2].squared() * c(2.0) + x[3].squared()
+            - x[0] * c(5.0)
+            - x[1] * c(5.0)
+            - x[2] * c(21.0)
+            + x[3] * c(7.0)
+    }
+    fn allowed(&self) -> impl Set<S, 4> {
+        Everything
+    }
+    fn excess<T: Number<S>>(&self, x: &Vector4<T>) -> Vector3<T> {
+        let c = T::constant;
+        let [a, b, d, e] = x.map(Number::<S>::squared).into();
+        Vector3::new(
+            a + b + d + e + x[0] - x[1] + x[2] - x[3] - c(8.0),
+            a + b * c(2.0) + d + e * c(2.0) - x[0] - x[3] - c(10.0),
+            a * c(2.0) + b + d + x[0] * c(2.0) - x[1] - x[3] - c(5.0),
+        )
+    }
+}
+
+#[test]
+fn it_solves_problems_from_the_book() {
+    let mut famous = Optimizer::<f64, _, 4, 2>::new(Famous)
+        .with_iterations(5000)
+        .with_tolerance(1e-7)
+        .with_limits(1e-8, 10.0);
+    famous.suggest(Vector4::new(1.0, 5.0, 5.0, 1.0));
+    let answer = famous.solve().unwrap();
+    println!("71: {answer:?}");
+    assert_eq!(answer.status, Status::Solved);
+    let known = Vector4::new(1.0, 4.742_999_4, 3.821_150_3, 1.379_408_2);
+    assert!((answer.choice - known).norm() < 1e-5);
+    let cost = Problem::<f64, 4, 2>::cost(&Famous, &answer.choice);
+    assert!((cost - 17.014_017_3).abs() < 1e-6, "{cost}");
+
+    let mut rosen = Optimizer::<f64, _, 4, 3>::new(RosenSuzuki)
+        .with_iterations(5000)
+        .with_tolerance(1e-7)
+        .with_limits(1e-8, 10.0);
+    let answer = rosen.solve().unwrap();
+    println!("Rosen and Suzuki: {answer:?}");
+    assert_eq!(answer.status, Status::Solved);
+    assert!((answer.choice - Vector4::new(0.0, 1.0, 2.0, -1.0)).norm() < 1e-6);
+}
+
+/// What a chip would do: single precision, and nothing changed.
+#[test]
+fn it_solves_them_in_f32_as_it_is() {
+    let mut famous = Optimizer::<f32, _, 4, 2>::new(Famous).with_iterations(1000);
+    famous.suggest(Vector4::new(1.0, 5.0, 5.0, 1.0));
+    let answer = famous.solve().unwrap();
+    println!("71 in f32: {answer:?}");
+    assert_eq!(answer.status, Status::Solved);
+    let known = Vector4::new(1.0, 4.743, 3.821_15, 1.379_408);
+    assert!((answer.choice - known).norm() < 0.02);
+
+    let mut rosen = Optimizer::<f32, _, 4, 3>::new(RosenSuzuki).with_iterations(1000);
+    let answer = rosen.solve().unwrap();
+    println!("Rosen and Suzuki in f32: {answer:?}");
+    assert_eq!(answer.status, Status::Solved);
+    assert!((answer.choice - Vector4::new(0.0, 1.0, 2.0, -1.0)).norm() < 0.02);
+}
+
+/// It has to be 1, but may be 0 at most.
+struct Impossible;
+
+impl<S: Real> Problem<S, 1, 1> for Impossible {
+    fn cost<T: Number<S>>(&self, x: &Vector1<T>) -> T {
+        x[0].squared()
+    }
+    fn allowed(&self) -> impl Set<S, 1> {
+        Range::new(Vector1::new(-S::one()), Vector1::zeros())
+    }
+    fn excess<T: Number<S>>(&self, x: &Vector1<T>) -> Vector1<T> {
+        Vector1::new(x[0] - T::one())
+    }
+    fn limit(&self, _: usize) -> Limit {
+        Limit::Zero
+    }
+}
+
+/// It must not get stricter with each try, or the numbers overflow. That takes three tries in `f32`.
+#[test]
+fn it_says_each_time_that_there_is_no_way() {
+    let mut optimizer = Optimizer::<f32, _, 1, 1>::new(Impossible).with_iterations(1000);
+    for _ in 0..20 {
+        let answer = optimizer.solve().expect("a valid problem");
+        assert_eq!(answer.status, Status::Stuck);
+        // It is 1 too low, which is just as wrong as 1 too high.
+        assert!((answer.excess - 1.0).abs() < 1e-3, "{answer:?}");
+    }
+}
+
+/// From here to there, at rest at both ends, with the least effort.
+struct Move;
+
+const LEG: usize = 10;
+
+impl<S: Real> Task<S, 2, 1, 2> for Move {
+    fn next<T: Number<S>>(&self, x: &Vector2<T>, u: &Vector1<T>) -> Vector2<T> {
+        Vector2::new(x[0] + x[1] + u[0] * T::constant(0.5), x[1] + u[0])
+    }
+    fn cost<T: Number<S>>(&self, _: usize, _: &Vector2<T>, u: &Vector1<T>) -> T {
+        u[0].squared()
+    }
+    fn final_cost<T: Number<S>>(&self, _: &Vector2<T>) -> T {
+        T::zero()
+    }
+    fn allowed(&self) -> impl Set<S, 1> {
+        Everything
+    }
+    fn excess<T: Number<S>>(&self, step: usize, x: &Vector2<T>, _: &Vector1<T>) -> Vector2<T> {
+        let target = Vector2::new(x[0] - T::one(), x[1]);
+        target * if step == LEG - 1 { T::one() } else { T::zero() }
+    }
+    fn limit(&self, _: usize) -> Limit {
+        Limit::Zero
+    }
+}
+
+/// The least effort falls in a straight line from start to end: `u = a (9 - 2 k)`. The distance is the
+/// sum of `u (9.5 - k)`, which is `a` times half the sum of `(9 - 2 k)²`, or `165 a`.
+#[test]
+fn a_plan_can_end_exactly_where_it_has_to() {
+    let mut mpc = Mpc::<f64, _, 2, 1, LEG, 2>::new(Move, 1.0)
+        .with_iterations(5000)
+        .with_tolerance(1e-9)
+        .with_limits(1e-9, 1.0);
+    let decision = mpc.step(&Vector2::zeros(), START).unwrap();
+    assert_eq!(decision.status, Status::Solved, "{decision:?}");
+    for (k, input) in mpc.inputs().iter().enumerate() {
+        let expected = (9.0 - 2.0 * k as f64) / 165.0;
+        assert!((input - expected).abs() < 1e-8, "{k}: {input}");
+    }
 }

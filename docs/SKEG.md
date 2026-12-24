@@ -65,10 +65,19 @@ in our tests on a computer.
 - **Steps can get longer again.** With the method from the paper they only get shorter, and in one of our
   tests it then crawled through 20 000 iterations without getting anywhere.
 
+- **One way for all limits.** `Mpc`, `Mhe` and `Optimizer` share it. A number has to be not above 0, or
+  exactly 0. Simple shapes are [sets](../crates/skeg/src/optimize/sets.rs) instead, which is much faster.
+
 **How we know that it works.** `py/optimize_reference.py` solves the same problems with IPOPT, Clarabel
 and OSQP, and gets the slopes from CasADi. All 24 plans that the test makes are among those that IPOPT
 finds from 82 first guesses. 9 of them are the best one: like every solver of this kind, it finds a good
 way close to the first guess, and not always the best of all.
+
+The other two are tested with problems whose answers are known. `Optimizer` solves problem 71 of Hock and
+Schittkowski and that of Rosen and Suzuki. `Mhe` is the same as a textbook Kalman filter for a linear
+model, for windows of 2 to 20 readings, and the same as IPOPT for the cart-pendulum. It also gets the gas
+reactor of Haseltine and Rawlings (2005) right, for which an extended Kalman filter ends up with a negative
+pressure.
 
 **How many iterations?** A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
 60 random starts each, with a model that is exactly right:
@@ -105,10 +114,22 @@ roughly 80 to 150 MHz, at one to two cycles for each instruction. The planner ke
 It was 18 times as much at first, because `libm` computes the sine of an `f32` in `f64`, and that chip does
 that in software. Models use a sine of our own now.
 
+### Estimating with it
+
+`Mhe` looks for the most likely explanation of the last few readings. All that it does not know counts in
+standard deviations, so that one step length fits all, and a tolerance of 0.1 means a tenth of a standard
+deviation. What is older than the window becomes one estimate, as in a Kalman filter. The straight lines for
+that go through the best explanation, and not through what it thought at first.
+
+**It does not replace the Kalman filters.** For the cart-pendulum with two encoders, `Ukf` is as good: the
+errors of both were within 15 % of each other. And it is 21 times cheaper. On an emulated Cortex-M4F, `Mhe`
+takes 164 000 instructions for a reading, with a window of 5 and 5 iterations, and `Ukf` takes 7 900. With some wrong readings, a `Ukf` with a
+gate was better at the angle. `Mhe` is for limits, and for bad first guesses.
+
+**5 to 10 iterations for each reading are enough** there. With 1000, the errors were the same to 1 %.
+
 ## Later
 
 - A bias for each sensor as part of the filter.
-- Estimation with the same solver: the best explanation of the last few readings (moving horizon
-  estimation).
-- What else OpEn has: limits that are equations, more sets, and problems with parameters from Python.
+- What else OpEn has: writing a problem in Python and getting the Rust code for it.
 - Measurements on a real chip.

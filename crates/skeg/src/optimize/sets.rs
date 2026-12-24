@@ -111,3 +111,140 @@ impl<S: Real, const M: usize> Set<S, M> for Shares<S> {
         point.apply(|x| *x = FloatCore::max(*x - by, S::zero()));
     }
 }
+
+/// Everything up to a plane: `direction · x` must not be above `most`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HalfSpace<S, const M: usize> {
+    /// Where the forbidden side is. Not 0. It need not have a length of 1.
+    pub direction: SVector<S, M>,
+    /// How far everything may be in this direction.
+    pub most: S,
+}
+
+impl<S: Real, const M: usize> Set<S, M> for HalfSpace<S, M> {
+    fn project(&self, point: &mut SVector<S, M>) {
+        let over = self.direction.dot(point) - self.most;
+        if over > S::zero() {
+            *point -= self.direction * (over / self.direction.norm_squared());
+        }
+    }
+}
+
+/// A plane: `direction · x` must be `value`. For instance, forces that must add up to something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Plane<S, const M: usize> {
+    /// What stands upright on the plane. Not 0.
+    pub direction: SVector<S, M>,
+    /// What the product has to be.
+    pub value: S,
+}
+
+impl<S: Real, const M: usize> Set<S, M> for Plane<S, M> {
+    fn project(&self, point: &mut SVector<S, M>) {
+        let off = self.direction.dot(point) - self.value;
+        *point -= self.direction * (off / self.direction.norm_squared());
+    }
+}
+
+/// A round cone around the last axis: the others together must not be longer than `slope` times the
+/// last number.
+///
+/// That is what a foot or a wheel can do: `slope` is the friction, the last number is how hard it presses
+/// on the ground, and the others are the forces along the ground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cone<S> {
+    /// How wide it opens. Above 0.
+    pub slope: S,
+}
+
+impl<S: Real, const M: usize> Set<S, M> for Cone<S> {
+    fn project(&self, point: &mut SVector<S, M>) {
+        const { assert!(M > 0, "a cone needs an axis") }
+        let up = point[M - 1];
+        point[M - 1] = S::zero();
+        let side = point.norm();
+        if side <= self.slope * up {
+            point[M - 1] = up;
+        } else if self.slope * side <= -up {
+            // The tip is the closest.
+            point.fill(S::zero());
+        } else {
+            let height = (self.slope * side + up) / (self.slope * self.slope + S::one());
+            *point *= self.slope * height / side;
+            point[M - 1] = height;
+        }
+    }
+}
+
+/// The sizes of all numbers, without their signs, must not add up to more than `most`.
+///
+/// Such as currents that share one supply. A cost with this limit tends to leave many numbers at 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Budget<S> {
+    /// Above 0.
+    pub most: S,
+}
+
+impl<S: Real, const M: usize> Set<S, M> for Budget<S> {
+    fn project(&self, point: &mut SVector<S, M>) {
+        let mut sizes = point.map(FloatCore::abs);
+        if sizes.sum() > self.most {
+            Shares { total: self.most }.project(&mut sizes);
+            point.zip_apply(&sizes, |x, size| {
+                *x = if *x < S::zero() { -size } else { size };
+            });
+        }
+    }
+}
+
+/// One of `P` points, such as a valve that is open or closed.
+///
+/// **This has holes,** so there is no promise that a solver finds the best point. It works best as one of
+/// several inputs, and with a good first guess. If two points are equally close, it takes the first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Choice<S, const M: usize, const P: usize> {
+    /// All that is possible.
+    pub points: [SVector<S, M>; P],
+}
+
+impl<S: Real, const M: usize, const P: usize> Set<S, M> for Choice<S, M, P> {
+    fn project(&self, point: &mut SVector<S, M>) {
+        const { assert!(P > 0, "there has to be a choice") }
+        let mut nearest = self.points[0];
+        let mut least = (nearest - *point).norm_squared();
+        for other in &self.points[1..] {
+            let square = (other - *point).norm_squared();
+            if square < least {
+                (nearest, least) = (*other, square);
+            }
+        }
+        *point = nearest;
+    }
+}
+
+/// One set for the first `A` numbers, and another for the `B` after them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Both<F, R, const A: usize, const B: usize> {
+    /// For the first `A` numbers.
+    pub first: F,
+    /// For the rest.
+    pub rest: R,
+}
+
+impl<S, F, R, const A: usize, const B: usize, const M: usize> Set<S, M> for Both<F, R, A, B>
+where
+    S: Real,
+    F: Set<S, A>,
+    R: Set<S, B>,
+{
+    fn project(&self, point: &mut SVector<S, M>) {
+        const { assert!(A + B == M, "every number has to be in one of the sets") }
+        let mut first = SVector::<S, A>::from_fn(|i, _| point[i]);
+        let mut rest = SVector::<S, B>::from_fn(|i, _| point[A + i]);
+        self.first.project(&mut first);
+        self.rest.project(&mut rest);
+        for (x, new) in point.iter_mut().zip(first.iter().chain(rest.iter())) {
+            *x = *new;
+        }
+    }
+}
