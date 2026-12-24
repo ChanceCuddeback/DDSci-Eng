@@ -121,8 +121,9 @@ standard deviations, so that one step length fits all, and a tolerance of 0.1 me
 deviation. What is older than the window becomes one estimate, as in a Kalman filter. The straight lines for
 that go through the best explanation, and not through what it thought at first.
 
-**It does not replace the Kalman filters.** For the cart-pendulum with two encoders, `Ukf` is as good and
-much cheaper: the errors of both were within 15 % of each other. With some wrong readings, a `Ukf` with a
+**It does not replace the Kalman filters.** For the cart-pendulum with two encoders, `Ukf` is as good: the
+errors of both were within 15 % of each other. And it is 21 times cheaper. On an emulated Cortex-M4F, `Mhe`
+takes 164 000 instructions for a reading, with a window of 5 and 5 iterations, and `Ukf` takes 7 900. With some wrong readings, a `Ukf` with a
 gate was better at the angle. `Mhe` is for limits, and for bad first guesses.
 
 **5 to 10 iterations for each reading are enough** there. With 1000, the errors were the same to 1 %.

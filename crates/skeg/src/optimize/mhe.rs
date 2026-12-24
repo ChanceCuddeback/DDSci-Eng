@@ -147,7 +147,7 @@ impl<S: Real, const N: usize, const U: usize, const M: usize, const H: usize, co
 ///   [what came later](Self::states).
 ///
 /// With a linear model and no limits, it gives the same as a Kalman filter. Also for a pendulum on a cart, a
-/// [`Ukf`](crate::ukf::Ukf) turned out just as good. Try that one first.
+/// [`Ukf`](crate::ukf::Ukf) turned out just as good, with a twentieth of the instructions. Try that first.
 ///
 /// What is older than the window is not lost. It is summed up in an estimate with its uncertainty, as in
 /// a Kalman filter.
