@@ -317,13 +317,17 @@ fn the_gains_of_a_plan_are_those_of_an_lqr() {
     let plan = mpc.plan();
     let on_it = plan.command(&from, 0.0).unwrap();
     assert!((on_it - plan.inputs().column(0)).norm() < 1e-12);
-    for off in [Vector2::new(0.01, 0.0), Vector2::new(0.0, 0.01)] {
-        let command = plan.command(&(from + off), 0.0).unwrap();
-        let expected = -gain * off;
-        assert!(
-            (command - on_it - expected).norm() < 1e-8,
-            "{command} {on_it}"
-        );
+    // Also at the end, because the next plan may come late.
+    for k in [0, 40, 79] {
+        let (age, state) = (k as f64 * 0.05, plan.states().column(k));
+        for off in [Vector2::new(0.01, 0.0), Vector2::new(0.0, 0.01)] {
+            let command = plan.command(&(state + off), age).unwrap();
+            let expected = plan.inputs().column(k) - gain * off;
+            assert!(
+                (command - expected).norm() < 1e-8,
+                "{k}: {command} {expected}"
+            );
+        }
     }
 }
 

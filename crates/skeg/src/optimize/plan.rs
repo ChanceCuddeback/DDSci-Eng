@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     Policy,
-    real::{Real, all_finite, real},
+    real::{Real, all_finite, real, symmetric},
 };
 
 /// Where a plan leads, and how to get back to it.
@@ -60,6 +60,10 @@ impl<S: Real, const N: usize, const M: usize, const H: usize> Track<S, N, M, H> 
 
     /// Finds the gains that are best if errors count as much as `weights` says for the state and for the
     /// input. (This is known as a time-varying LQR.)
+    ///
+    /// It takes the last step to go on for as long as the whole plan. Otherwise there would be almost no
+    /// gain at the end, since nothing seems to come after it. But if the next plan is late, that is just
+    /// where it is needed.
     pub fn stabilize<P: Task<S, N, M, C>, const C: usize>(
         &mut self,
         task: &P,
@@ -77,18 +81,20 @@ impl<S: Real, const N: usize, const M: usize, const H: usize> Track<S, N, M, H> 
             );
             let a = jacobian(&task.next(&varying(&x), &u.map(Into::into)));
             let b = jacobian(&task.next(&x.map(Into::into), &varying(&u)));
-            let push = b.transpose() * later;
-            let gain = (r + push * b)
-                .cholesky()
-                .map(|root| -root.solve(&(push * a)))
-                .filter(all_finite)
-                // Without one, it is just the plan.
-                .unwrap_or_else(SMatrix::zeros);
-            self.gains[k] = gain;
-            let closed = a + b * gain;
-            later = q
-                + gain.transpose() * r * gain
-                + crate::real::symmetric(closed.transpose() * later * closed);
+            for _ in 0..if k + 1 == H { H + 1 } else { 1 } {
+                let push = b.transpose() * later;
+                let gain = (r + push * b)
+                    .cholesky()
+                    .map(|root| -root.solve(&(push * a)))
+                    .filter(all_finite)
+                    // Without one, it is just the plan.
+                    .unwrap_or_else(SMatrix::zeros);
+                self.gains[k] = gain;
+                let closed = a + b * gain;
+                later = q
+                    + gain.transpose() * r * gain
+                    + symmetric(closed.transpose() * later * closed);
+            }
         }
     }
 
