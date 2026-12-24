@@ -72,6 +72,31 @@ fn slopes_follow_the_rules_of_calculus() {
     assert!((sum.slopes[0] - (4.0 * at - 3.0) / 3.0).abs() < 1e-14);
 }
 
+/// In single precision, the sine is our own.
+#[test]
+fn sine_and_cosine_are_right_to_the_last_digit() {
+    let mut worst = 0.0_f64;
+    for i in -400_000..=400_000_i32 {
+        // Up to 1000, where it changes to another way, and a bit beyond.
+        let x = i as f32 * 0.002_513;
+        let (sin, cos) = Number::<f32>::sin_cos(x);
+        let (right_sin, right_cos) = f64::from(x).sin_cos();
+        worst = worst
+            .max((f64::from(sin) - right_sin).abs())
+            .max((f64::from(cos) - right_cos).abs());
+        // Relative to the sine close to 0, where it matters most.
+        if x.abs() < 0.1 {
+            assert!((f64::from(sin) - right_sin).abs() <= 1e-7 * right_sin.abs());
+        }
+    }
+    println!("off by {worst:e}");
+    assert!(worst < 1e-7, "{worst:e}");
+    for x in [f32::NAN, f32::INFINITY] {
+        assert!(Number::<f32>::sin_cos(x).0.is_nan());
+    }
+    assert_eq!(Number::<f64>::sin_cos(0.7), 0.7_f64.sin_cos());
+}
+
 /// The nearest point of a convex set is the one from which no other point of the set lies in the
 /// direction of the original one.
 #[test]

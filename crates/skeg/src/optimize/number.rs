@@ -1,7 +1,7 @@
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 use nalgebra::{ComplexField, RealField};
-use num_traits::{One, Zero};
+use num_traits::{NumCast, One, Zero, float::FloatCore};
 
 use crate::real::{Real, real};
 
@@ -95,6 +95,49 @@ pub trait Number<S>:
     }
 }
 
+/// Sine and cosine, without `f64` if `S` is `f32`.
+///
+/// `libm` computes them in `f64` even for an `f32`. Most small chips do that in software, and a plan needs
+/// thousands. This one is off by less than 1e-7, about the last digit of an `f32`.
+fn sin_cos<S: Real>(angle: S) -> (S, S) {
+    // Beyond this, or for NaN, there are not enough digits left for the short way.
+    let is_small = FloatCore::abs(angle) <= real(1000.0);
+    if <S as FloatCore>::epsilon() < real(1e-10) || !is_small {
+        return ComplexField::sin_cos(angle);
+    }
+    // To the nearest quarter turn. What is left is at most an eighth of a turn.
+    let half: S = real(if angle < S::zero() { -0.5 } else { 0.5 });
+    let quarter = (angle * real(core::f64::consts::FRAC_2_PI) + half)
+        .to_i32()
+        .unwrap_or(0);
+    let turned: S = NumCast::from(quarter).unwrap_or_else(S::zero);
+    // A quarter turn in three parts, so that the first two products are exact.
+    let x = angle
+        - turned * real(1.570_312_5)
+        - turned * real(4.837_512_969_970_703e-4)
+        - turned * real(7.549_789_954_891_882e-8);
+
+    // The polynomials that fit best, from the Cephes library by Stephen Moshier.
+    let z = x * x;
+    let sin = ((z * real(-1.951_529_589_1e-4) + real(8.332_160_873_6e-3)) * z
+        + real(-1.666_665_461_1e-1))
+        * z
+        * x
+        + x;
+    let cos = ((z * real(2.443_315_711_809_948e-5) + real(-1.388_731_625_493_765e-3)) * z
+        + real(4.166_664_568_298_827e-2))
+        * z
+        * z
+        - z * real(0.5)
+        + S::one();
+    match quarter & 3 {
+        0 => (sin, cos),
+        1 => (cos, -sin),
+        2 => (-sin, -cos),
+        _ => (-cos, sin),
+    }
+}
+
 impl<S: Real> Number<S> for S {
     fn value(self) -> S {
         self
@@ -105,7 +148,7 @@ impl<S: Real> Number<S> for S {
     }
 
     fn sin_cos(self) -> (Self, Self) {
-        ComplexField::sin_cos(self)
+        sin_cos(self)
     }
 
     fn exp(self) -> Self {
@@ -193,7 +236,7 @@ impl<S: Real, const D: usize> Number<S> for Slope<S, D> {
     }
 
     fn sin_cos(self) -> (Self, Self) {
-        let (sin, cos) = ComplexField::sin_cos(self.value);
+        let (sin, cos) = sin_cos(self.value);
         (self.chain(sin, cos), self.chain(cos, -sin))
     }
 
