@@ -564,9 +564,11 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
     }
 }
 
-/// The surprise that `values` Gaussian numbers exceed as rarely as one Gaussian number
-/// exceeds `sigmas` on one side (Wilson and Hilferty's approximation).
-pub(crate) fn limit<T: Real>(sigmas: T, values: usize) -> T {
+/// The surprise that is too much for `values` numbers, to judge readings in a filter of your own.
+///
+/// `values` Gaussian numbers exceed it as rarely as one Gaussian number exceeds `sigmas` on one side
+/// (Wilson and Hilferty's approximation).
+pub fn limit<T: Real>(sigmas: T, values: usize) -> T {
     let n = real::<T>(values as f64);
     let spread = real::<T>(2.0 / 9.0) / n;
     let root = T::one() - spread + sigmas * nalgebra::ComplexField::sqrt(spread);

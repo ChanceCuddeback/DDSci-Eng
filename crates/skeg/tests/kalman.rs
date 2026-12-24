@@ -611,3 +611,17 @@ fn models_can_describe_their_uncertainty_in_time() {
     let ahead = filter.predict(25_000_000);
     assert!((ahead.sigma(0) - 1.0_f64).abs() < 1e-12);
 }
+
+/// The usual table of the chi-squared distribution, at the share of one normal number above 3 and 2.
+#[test]
+fn the_limit_for_a_surprise_is_that_of_the_chi_squared_distribution() {
+    for (sigmas, values, expected) in [
+        (3.0, 1, 10.273),
+        (3.0, 2, 13.215),
+        (3.0, 6, 21.739),
+        (2.0, 3, 9.555),
+    ] {
+        let limit: f64 = skeg::kalman::limit(sigmas, values);
+        assert!((limit / expected - 1.0).abs() < 0.02, "{limit} {expected}");
+    }
+}
