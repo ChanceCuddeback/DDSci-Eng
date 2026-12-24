@@ -40,7 +40,7 @@ use num_traits::float::FloatCore;
 
 use crate::{
     Controller, Elapsed, Policy,
-    kalman::{Actuated, Estimate, Fused, Kalman, SensorModel},
+    kalman::{Actuated, Estimate, Fused, Kalman, KalmanState, SensorModel},
     real::{Real, all_finite},
 };
 
@@ -204,7 +204,7 @@ impl<T: Real, const N: usize, const M: usize, S: SensorModel<T, N>> Controller f
             return None;
         }
         let before = self.state();
-        let fused = self.filter.step(input, time);
+        let fused = self.filter.fuse(input, time);
         let Some(command) = self.feedback.command(&fused.estimate.mean) else {
             self.restore(before);
             return None;
@@ -222,7 +222,10 @@ impl<T: Real, const N: usize, const M: usize, S: SensorModel<T, N>> Controller f
     }
 
     fn restore(&mut self, state: Self::State) {
-        self.filter.restore(state.estimate, state.shared);
+        self.filter.restore(KalmanState {
+            estimate: state.estimate,
+            shared: state.shared,
+        });
         self.filter.motion_mut().set_command(state.command);
     }
 }

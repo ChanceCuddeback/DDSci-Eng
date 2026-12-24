@@ -14,6 +14,9 @@ on a small chip without being written again.
 | `skeg` | runs: controllers, estimators, filters | `nalgebra`, fixed sizes, `f32`, no heap |
 | Surf | moves data: sensors, timestamps, waves, recording, shutdown | Embassy |
 
+Models of real things and code for their sensors belong into none of the three. They start in the demo, the board
+or the project that needs them. See "What belongs in here" in the README of `skeg`.
+
 `skeg` knows nothing about the other two. Surf depends on it, and `skeg-lab` does as well, to hand
 designs over.
 
@@ -43,9 +46,10 @@ designs over.
 - **Clock synchronization stays in Surf.** It estimates too, but what it estimates is the timestamps
   themselves. Nothing without a clock could use it. The same goes for smoothing by timestamp
   (`LowPass`, rolling windows), and for the checks that watch riders.
-- **Time at rest counts in whole microseconds.** The motion sensor code has to know when something has been
-  still for half a second. Sums of small steps in `f32` miss that by one reading now and then, and then a
-  chip and a computer would disagree.
+- **The filter for orientation and the motion sensor code moved out.** Their math was sound, but they were about
+  one kind of sensor. Now they are in Surf's `demo/motion`, until there is a library for such models.
+- **Filters and controllers share one interface.** `Controller` takes a measurement and the elapsed time, and what
+  comes out is a command or an estimate. So a middleware needs one adapter for all of them, and not one each.
 
 ## The optimizer
 

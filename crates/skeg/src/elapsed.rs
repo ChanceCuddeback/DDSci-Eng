@@ -34,15 +34,6 @@ impl<T: FloatCore> Elapsed<T> {
     }
 }
 
-/// Whole microseconds. Sums of small steps stay exact in these, but not in `f32`.
-#[cfg(feature = "nalgebra")]
-pub(crate) fn micros<T: FloatCore>(seconds: T) -> u64 {
-    let million = T::from(1_000_000_u32).unwrap_or_else(T::max_value);
-    // Not a number is no time, and what does not fit is forever.
-    let micros = (seconds * million).round().max(T::zero());
-    micros.to_u64().unwrap_or(u64::MAX)
-}
-
 impl Elapsed<f32> {
     /// For the first reading, in single precision.
     pub const START: Self = Self {
@@ -51,11 +42,16 @@ impl Elapsed<f32> {
     };
 }
 
-/// Turns a measurement into a command, again and again.
+/// Turns a measurement into a command, or into a better estimate, again and again.
 ///
-/// This is what [`Pid`](crate::pid::Pid) and the others have in common, so that a middleware can run
-/// any of them. `surf::control::Timed` does.
+/// This is what [`Pid`](crate::pid::Pid), [`Kalman`](crate::kalman::Kalman) and the others have in common, so
+/// that a middleware can run any of them. `surf::control::Timed` does.
 pub trait Controller {
+    /// Whether the output already allows for [`Elapsed::give_or_take`].
+    ///
+    /// An estimate with an honest uncertainty does. Whoever uses it must not count the same error again.
+    const COUNTS_TIMING: bool = false;
+
     /// What it computes with, such as `f32`.
     type Scalar;
     /// What it needs to know each time.
@@ -163,23 +159,5 @@ impl<T, X, C: Clone> Policy for Constant<T, X, C> {
 
     fn command(&self, _: &X, _: T) -> Option<C> {
         Some(self.command.clone())
-    }
-}
-
-#[cfg(all(test, feature = "nalgebra"))]
-mod tests {
-    use super::micros;
-
-    #[test]
-    fn whole_microseconds_survive_single_precision() {
-        for n in 0..=1_000_000_u32 {
-            assert_eq!(micros(n as f32 / 1e6), u64::from(n));
-        }
-    }
-
-    #[test]
-    fn what_is_no_time_is_zero_and_what_does_not_fit_is_forever() {
-        assert_eq!([-1.0, f32::NAN].map(micros), [0, 0]);
-        assert_eq!([f32::MAX, f32::INFINITY].map(micros), [u64::MAX; 2]);
     }
 }

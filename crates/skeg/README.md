@@ -18,6 +18,18 @@ assert_eq!(heater.step(&reading, Elapsed::START), Some(20.0));
 
 > **Status:** early. The API will change, and it has not run on real hardware yet.
 
+## What belongs in here
+
+Math for control and estimation that fits any system. Nothing in here is about one of them.
+
+- **No models.** You write how your system moves and what its sensors see, and Skeg does the rest.
+  [`examples/cart_pole`](examples/cart_pole) shows that for a pendulum on a cart:
+  `cargo run --release -p skeg --example cart_pole`.
+- **No sensors.** Not their drivers, units or calibration, and no filter that only works with one kind.
+- **No clock and no data flow.** That is what a middleware is for.
+
+A model starts in the project that needs it. If a second one wants it as well, it is time for a library of models.
+
 ## What is in it
 
 | Module | What | Use it when |
@@ -26,8 +38,6 @@ assert_eq!(heater.step(&reading, Elapsed::START), Some(20.0));
 | `feedback` | state feedback (LQR) and LQG | you have a model |
 | `kalman` | Kalman filter for several sensors at different rates, extended for nonlinear models, aware of your commands | you want to know what you cannot measure directly |
 | `ukf` | unscented Kalman filter | the model is strongly curved, or you do not want to work out its derivatives |
-| `attitude` | which way is up, from a gyroscope and an accelerometer | something turns, and you want to know how it is held |
-| `imu` | finds and corrects the errors of a motion sensor | before `attitude`, with a cheap sensor |
 | `health` | notices sensors that drift, scatter or freeze | you run a `kalman` filter |
 | `filter` | Butterworth filters | readings come at a fixed rate, and a delay is fine |
 | `optimize` | model predictive control, moving horizon estimation, and a solver (PANOC) for any smooth problem with limits | something has limits that you must plan for or that you know about, and you have computing time. It works in small portions, so that it can run next to a loop with hard deadlines |
@@ -57,7 +67,6 @@ right.
 | `serde` | save and restore what filters and controllers remember |
 | `defmt` | `defmt::Format` for the data types |
 | `postcard-schema` | describes the data types to a viewer |
-| `bytes` | turns a calibration into bytes for flash, and back |
 
 ## How it is tested
 

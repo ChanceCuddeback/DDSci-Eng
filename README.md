@@ -8,7 +8,8 @@ Two libraries that belong together:
   `skeg` runs (`skeg_lab::chip` hands it over), and checks that `skeg` computes the right thing.
 
 If it reacts to a measurement in real time, it belongs into `skeg`. If it needs a data set, it belongs
-into `skeg-lab`. How data gets from a sensor to a controller is up to a middleware, such as
+into `skeg-lab`. If it is about one kind of sensor or machine, it belongs into neither: `skeg` has the math, and models
+of real things are up to who uses it. How data gets from a sensor to a controller is up to a middleware, such as
 [Surf](https://github.com/ChanceCuddeback/Surf).
 
 The rest of this page is about `skeg-lab`.

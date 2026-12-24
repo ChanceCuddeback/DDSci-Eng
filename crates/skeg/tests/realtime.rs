@@ -2,7 +2,7 @@
 //! whenever time is up, and a plan can be followed until the next one is ready.
 #![cfg(feature = "nalgebra")]
 
-#[path = "common/cart.rs"]
+#[path = "../examples/cart_pole/model.rs"]
 mod cart;
 mod common;
 

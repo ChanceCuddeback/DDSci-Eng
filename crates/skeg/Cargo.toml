@@ -21,11 +21,8 @@ serde = ["dep:serde", "heapless?/serde", "nalgebra?/serde-serialize-no-std"]
 defmt = ["dep:defmt"]
 # Describes the data types to a viewer.
 postcard-schema = ["dep:postcard-schema"]
-# Turns a calibration into bytes for flash or a file, and back.
-bytes = ["dep:crc"]
 
 [dependencies]
-crc = { version = "3", optional = true }
 defmt = { version = "1", optional = true }
 heapless = { version = "0.9", optional = true }
 nalgebra = { workspace = true, optional = true }
@@ -37,6 +34,10 @@ thiserror.workspace = true
 # To compare with. It needs `std`, so it is only for tests on a computer.
 [dev-dependencies]
 optimization_engine = "0.12"
+
+[[example]]
+name = "cart_pole"
+required-features = ["nalgebra"]
 
 [lints]
 workspace = true
