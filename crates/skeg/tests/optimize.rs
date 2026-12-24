@@ -684,6 +684,36 @@ fn it_solves_them_in_f32_as_it_is() {
     assert!((answer.choice - Vector4::new(0.0, 1.0, 2.0, -1.0)).norm() < 0.02);
 }
 
+/// It has to be 1, but may be 0 at most.
+struct Impossible;
+
+impl<S: Real> Problem<S, 1, 1> for Impossible {
+    fn cost<T: Number<S>>(&self, x: &Vector1<T>) -> T {
+        x[0].squared()
+    }
+    fn allowed(&self) -> impl Set<S, 1> {
+        Range::new(Vector1::new(-S::one()), Vector1::zeros())
+    }
+    fn excess<T: Number<S>>(&self, x: &Vector1<T>) -> Vector1<T> {
+        Vector1::new(x[0] - T::one())
+    }
+    fn limit(&self, _: usize) -> Limit {
+        Limit::Zero
+    }
+}
+
+/// It must not get stricter with each try, or the numbers overflow. That takes three tries in `f32`.
+#[test]
+fn it_says_each_time_that_there_is_no_way() {
+    let mut optimizer = Optimizer::<f32, _, 1, 1>::new(Impossible).with_iterations(1000);
+    for _ in 0..20 {
+        let answer = optimizer.solve().expect("a valid problem");
+        assert_eq!(answer.status, Status::Stuck);
+        // It is 1 too low, which is just as wrong as 1 too high.
+        assert!((answer.excess - 1.0).abs() < 1e-3, "{answer:?}");
+    }
+}
+
 /// From here to there, at rest at both ends, with the least effort.
 struct Move;
 

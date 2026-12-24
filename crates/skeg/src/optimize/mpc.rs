@@ -108,7 +108,7 @@ pub struct MpcState<S, const M: usize, const H: usize, const C: usize> {
 /// model and much more computing time than an [LQR](crate::feedback::StateFeedback).
 ///
 /// `N` is the size of the state, `M` the number of inputs, `C` that of [other limits](Task::excess),
-/// and `K` how many steps the [solver](Panoc) learns from.
+/// and `K` how many steps the [solver](super::Panoc) learns from.
 ///
 /// ```
 /// use skeg::{Controller, Elapsed, nalgebra::{Vector1, Vector2}, real::Real};
@@ -391,7 +391,7 @@ where
 /// The cost of a plan as a function of its inputs only: it simulates where they lead. (This is known
 /// as single shooting.)
 ///
-/// An [`Mpc`] does all this by itself. Use it to solve a [`Task`] with a [`Panoc`] of your own, or to
+/// An [`Mpc`] does all this by itself. Use it to solve a [`Task`] with a [`Panoc`](super::Panoc) of your own, or to
 /// compare with another solver. It does not count the [other limits](Task::excess) then.
 #[derive(Clone, Copy, Debug)]
 pub struct Shooting<'a, S, P, const N: usize, const H: usize, const C: usize = 0> {

@@ -7,6 +7,7 @@
 //! - [`sets`] has shapes for what is allowed.
 
 mod limits;
+mod mhe;
 mod mpc;
 mod number;
 mod panoc;
@@ -14,6 +15,7 @@ mod problem;
 pub mod sets;
 
 pub use limits::{Limit, Status};
+pub use mhe::{Belief, Mhe, MheState, Observed, Seen};
 pub use mpc::{Decision, Mpc, MpcState, Shooting, Task};
 pub use number::{Number, Slope};
 pub use panoc::{Objective, Panoc, Progress};
