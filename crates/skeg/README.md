@@ -30,7 +30,7 @@ assert_eq!(heater.step(&reading, Elapsed::START), Some(20.0));
 | `imu` | finds and corrects the errors of a motion sensor | before `attitude`, with a cheap sensor |
 | `health` | notices sensors that drift, scatter or freeze | you run a `kalman` filter |
 | `filter` | Butterworth filters | readings come at a fixed rate, and a delay is fine |
-| `optimize` | model predictive control, moving horizon estimation, and a solver (PANOC) for any smooth problem with limits | something has limits that you must plan for or that you know about, and you have computing time |
+| `optimize` | model predictive control, moving horizon estimation, and a solver (PANOC) for any smooth problem with limits | something has limits that you must plan for or that you know about, and you have computing time. It works in small portions, so that it can run next to a loop with hard deadlines |
 | `seek` | extremum seeking | you can measure how good it is, but not why |
 | `polynomial` | runs a model found with `SINDy` | `skeg-lab` found one in your data |
 | `design` | sampling, LQR and steady Kalman gains | you need the numbers for the above |

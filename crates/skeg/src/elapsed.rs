@@ -1,3 +1,5 @@
+use core::{marker::PhantomData, task::Poll};
+
 use num_traits::float::FloatCore;
 
 /// How much time has passed since the last reading.
@@ -74,6 +76,94 @@ pub trait Controller {
 
     /// Goes back to what it remembered earlier.
     fn restore(&mut self, state: Self::State);
+}
+
+/// A [`Controller`] that takes its time, in small portions.
+///
+/// Such as a solver that plans ahead. Something that must never be late runs next to it, either because it
+/// can interrupt this, or because this lets it have a turn between two portions.
+///
+/// [`step`](Controller::step) does all portions at once.
+///
+/// # What an implementation has to promise
+///
+/// - Each call of [`advance`](Self::advance) does a limited amount of work, whatever the input is. So
+///   you can measure how long one takes at most.
+/// - After [`wrap_up`](Self::wrap_up), only a few more calls are needed, and they still give an answer that
+///   can be used, although it may not be the best one.
+pub trait Anytime: Controller {
+    /// Begins to work on an input. It forgets another one that is not finished.
+    ///
+    /// `false` if the input or the time makes no sense. Nothing is remembered then.
+    fn begin(&mut self, input: &Self::Input, time: Elapsed<Self::Scalar>) -> bool;
+
+    /// Does a bit more. Ready with `None` if the input turns out to make no sense, or if nothing has
+    /// [begun](Self::begin). Then nothing is remembered.
+    fn advance(&mut self) -> Poll<Option<Self::Output>>;
+
+    /// Stops looking for something better, because time is up. Go on with [`advance`](Self::advance)
+    /// until it is ready.
+    fn wrap_up(&mut self);
+
+    /// Does all the rest at once.
+    fn finish(&mut self) -> Option<Self::Output> {
+        loop {
+            // It ends, because every implementation limits its work.
+            if let Poll::Ready(output) = self.advance() {
+                return output;
+            }
+        }
+    }
+}
+
+/// Tells what to do at any moment, and takes next to no time for that.
+///
+/// It is what a slow computation hands over to a fast loop: not one command, but a rule for the coming
+/// moments. A [plan](crate::optimize::Plan) is one, and so is a
+/// [state feedback](crate::feedback::StateFeedback). It never changes, so that both sides can have a copy.
+pub trait Policy {
+    /// What it computes with, such as `f32`.
+    type Scalar;
+    /// What it has to know.
+    type State;
+    /// What to do.
+    type Command;
+
+    /// What to do in this state, `age` seconds after the moment that the policy was made for.
+    ///
+    /// `None` if it is too old to say, or if the state makes no sense. This always takes about the same
+    /// time.
+    fn command(&self, state: &Self::State, age: Self::Scalar) -> Option<Self::Command>;
+}
+
+/// Does the same all the time, such as nothing.
+///
+/// As the last resort when everything else has expired, make sure that it is safe in every state. For
+/// many machines, no force is not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Constant<T, X, C> {
+    command: C,
+    state: PhantomData<fn(&X) -> T>,
+}
+
+impl<T, X, C> Constant<T, X, C> {
+    /// Always this command.
+    pub const fn new(command: C) -> Self {
+        Self {
+            command,
+            state: PhantomData,
+        }
+    }
+}
+
+impl<T, X, C: Clone> Policy for Constant<T, X, C> {
+    type Scalar = T;
+    type State = X;
+    type Command = C;
+
+    fn command(&self, _: &X, _: T) -> Option<C> {
+        Some(self.command.clone())
+    }
 }
 
 #[cfg(all(test, feature = "nalgebra"))]

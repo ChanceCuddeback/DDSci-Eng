@@ -39,7 +39,10 @@ pub enum Progress {
 /// so it needs little memory. (The method is known as PANOC, from "A Simple and Efficient Algorithm for
 /// Nonlinear Model Predictive Control" by Stella, Themelis, Sopasakis and Patrinos, 2017.)
 ///
-/// It has `2 K + 6` matrices of the size of a point. 5 to 10 are good for `K`.
+/// An iteration can take long if a guess was wrong. So [`advance`](Self::advance) does not do a whole one.
+/// It asks the objective once, and no more, so that you know how long a call takes at most.
+///
+/// It has `2 K + 10` matrices of the size of a point. 5 to 10 are good for `K`.
 ///
 /// ```
 /// use skeg::{nalgebra::Vector2, optimize::{Objective, Panoc, Progress}};
@@ -63,7 +66,7 @@ pub enum Progress {
 ///
 /// let mut solver = Panoc::<f64, 2, 1, 5>::new(1e-6);
 /// solver.start(&Banana, Vector2::new(-1.0, 1.0));
-/// while solver.iterate(&Banana) == Progress::Running {
+/// while solver.advance(&Banana) == Progress::Running {
 ///     assert!(solver.iterations() < 200);
 /// }
 /// assert!((solver.best() - Vector2::new(0.5, 0.25)).norm() < 1e-4);
@@ -75,7 +78,7 @@ pub struct Panoc<S, const M: usize, const H: usize, const K: usize> {
     point: SMatrix<S, M, H>,
     cost: S,
     gradient: SMatrix<S, M, H>,
-    /// The safe step ends here. This is always an allowed point.
+    /// The safe step ends here, if its length is right. This is always an allowed point.
     safe: SMatrix<S, M, H>,
     /// From there to `point`.
     residual: SMatrix<S, M, H>,
@@ -83,6 +86,40 @@ pub struct Panoc<S, const M: usize, const H: usize, const K: usize> {
     length: S,
     memory: Memory<S, M, H, K>,
     iterations: u32,
+    phase: Phase,
+    base: Base<S, M, H>,
+    /// The allowed point with the least cost so far, and that cost.
+    best: SMatrix<S, M, H>,
+    least: S,
+}
+
+/// What it has to ask the objective next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    /// The slope at the start.
+    Start,
+    /// The slope close by, to see how fast it changes.
+    Nudge,
+    /// Whether the safe step is as good as it should be. It has been made shorter so many times.
+    Safe(u8),
+    /// The slope at the end of the step that it guesses. It has been made shorter so many times.
+    Long(u8),
+    /// The slope at the end of the safe step, because the guesses were wrong.
+    Back,
+    /// Nothing any more.
+    Over(Progress),
+}
+
+/// Where an iteration starts.
+#[derive(Clone, Copy, Debug)]
+struct Base<S, const M: usize, const H: usize> {
+    point: SMatrix<S, M, H>,
+    safe: SMatrix<S, M, H>,
+    slope: SMatrix<S, M, H>,
+    /// The step that the memory guesses.
+    long: SMatrix<S, M, H>,
+    /// What the merit has to get down to.
+    enough: S,
 }
 
 /// How much of the longest safe step it takes.
@@ -105,6 +142,16 @@ impl<S: Real, const M: usize, const H: usize, const K: usize> Panoc<S, M, H, K> 
             length: S::one(),
             memory: Memory::new(),
             iterations: 0,
+            phase: Phase::Over(Progress::Stuck),
+            base: Base {
+                point: zero,
+                safe: zero,
+                slope: zero,
+                long: zero,
+                enough: S::zero(),
+            },
+            best: zero,
+            least: <S as FloatCore>::infinity(),
         }
     }
 
@@ -113,74 +160,147 @@ impl<S: Real, const M: usize, const H: usize, const K: usize> Panoc<S, M, H, K> 
         self.tolerance = tolerance;
     }
 
-    /// Starts from a point. The closer to the best one, the faster.
+    /// Starts from a point. The closer to the best one, the faster. This does not ask for the cost yet.
     pub fn start(&mut self, objective: &impl Objective<S, M, H>, mut point: SMatrix<S, M, H>) {
         objective.project(&mut point);
         self.iterations = 0;
         self.memory.clear();
         self.point = point;
-        (self.cost, self.gradient) = objective.gradient(&point);
+        self.safe = point;
+        self.best = point;
+        self.least = <S as FloatCore>::infinity();
+        self.cost = <S as FloatCore>::nan();
+        self.phase = Phase::Start;
+    }
 
-        // How fast the slope changes close by says how long a step may be.
+    /// Goes on. It asks the objective for one cost or for one gradient, and never for more.
+    pub fn advance(&mut self, objective: &impl Objective<S, M, H>) -> Progress {
+        self.phase = match self.phase {
+            Phase::Start => {
+                (self.cost, self.gradient) = objective.gradient(&self.point);
+                if self.is_valid() {
+                    self.least = self.cost;
+                    Phase::Nudge
+                } else {
+                    Phase::Over(Progress::Stuck)
+                }
+            }
+            Phase::Nudge => self.measure(objective),
+            Phase::Safe(tries) => self.check(objective, tries),
+            Phase::Long(tries) => self.leap(objective, tries),
+            Phase::Back => self.fall_back(objective),
+            Phase::Over(progress) => Phase::Over(progress),
+        };
+        match self.phase {
+            Phase::Over(progress) => progress,
+            _ => Progress::Running,
+        }
+    }
+
+    /// Whether the next [`advance`](Self::advance) asks for a gradient. That takes about three times as
+    /// long as a cost.
+    pub(super) const fn needs_gradient(&self) -> bool {
+        !matches!(self.phase, Phase::Safe(_) | Phase::Over(_))
+    }
+
+    /// How fast the slope changes close by says how long a step may be.
+    fn measure(&mut self, objective: &impl Objective<S, M, H>) -> Phase {
         let size = real::<S>(1e-3);
         let nudge = self
             .gradient
             .map(|slope| if slope > S::zero() { -size } else { size });
-        let (_, there) = objective.gradient(&(point + nudge));
+        let (_, there) = objective.gradient(&(self.point + nudge));
         self.length =
             Self::safe_length(&nudge, &(there - self.gradient)).unwrap_or_else(|| real(1e-6));
         self.look(objective);
+        self.next_iteration()
     }
 
-    /// Takes one step. It costs about two gradients, and more if a guess was wrong.
-    pub fn iterate(&mut self, objective: &impl Objective<S, M, H>) -> Progress {
+    fn next_iteration(&mut self) -> Phase {
         if !self.is_valid() {
-            return Progress::Stuck;
+            return Phase::Over(Progress::Stuck);
         }
         if self.is_done() {
-            return Progress::Done;
+            self.best = self.safe;
+            return Phase::Over(Progress::Done);
         }
         self.iterations = self.iterations.saturating_add(1);
-        if !self.shorten(objective) {
-            return Progress::Stuck;
+        Phase::Safe(0)
+    }
+
+    /// Whether the step is really safe: the cost at its end must not be higher than that of a parabola
+    /// which touches it here. If it is higher, the step has to be shorter.
+    fn check(&mut self, objective: &impl Objective<S, M, H>, tries: u8) -> Phase {
+        let rounding = self.rounding();
+        let parabola = self.cost - self.gradient.dot(&self.residual)
+            + self.residual.norm_squared() * real(CAUTION / 2.0) / self.length;
+        // False for NaN.
+        let cost = objective.cost(&self.safe);
+        let is_safe = cost <= parabola + rounding;
+        if !is_safe {
+            if tries >= 40 {
+                return Phase::Over(Progress::Stuck);
+            }
+            self.length *= real(0.5);
+            self.memory.clear();
+            self.look(objective);
+            return Phase::Safe(tries + 1);
+        }
+        // Each step lowers the merit, but not always the cost.
+        if cost <= self.least {
+            self.best = self.safe;
+            self.least = cost;
         }
         // The new length changes how far it still seems to go.
         if self.is_done() {
-            return Progress::Done;
+            self.best = self.safe;
+            return Phase::Over(Progress::Done);
         }
 
-        let before = self.merit();
         let square = self.residual.norm_squared();
         let gain = real::<S>((1.0 - CAUTION) / 4.0) / self.length * square;
-        // Close to the end, the cost only changes by rounding.
-        let rounding = <S as FloatCore>::epsilon() * real(10.0) * FloatCore::abs(self.cost);
-        let enough = before - gain + rounding;
-
-        let (from, residual, safe) = (self.point, self.residual, self.safe);
-        let slope = self.gradient;
-        let long = self.memory.guess(&residual);
-        let mut part = S::one();
-        for _ in 0..8 {
-            let Some(long) = &long else { break };
-            self.point = from - residual * (S::one() - part) + long * part;
-            (self.cost, self.gradient) = objective.gradient(&self.point);
-            self.look(objective);
-            // False for NaN.
-            if self.merit() <= enough {
-                self.learn(&from, &residual);
-                return Progress::Running;
+        self.base.point = self.point;
+        self.base.safe = self.safe;
+        self.base.slope = self.gradient;
+        self.base.enough = self.merit() - gain + rounding;
+        match self.memory.guess(&self.residual) {
+            Some(long) => {
+                self.base.long = long;
+                Phase::Long(0)
             }
-            part *= real(0.5);
+            None => Phase::Back,
         }
-        if long.is_some() {
-            // It guesses wrong, so what it remembers is from a place that looks different.
-            self.memory.clear();
+    }
+
+    /// Tries the step that it guesses, or a mix of that and the safe one.
+    fn leap(&mut self, objective: &impl Objective<S, M, H>, tries: u8) -> Phase {
+        let part = (0..tries).fold(S::one(), |part, _| part * real(0.5));
+        let base = &self.base;
+        let residual = base.point - base.safe;
+        self.point = base.point - residual * (S::one() - part) + base.long * part;
+        (self.cost, self.gradient) = objective.gradient(&self.point);
+        self.look(objective);
+        // False for NaN.
+        if self.merit() <= self.base.enough {
+            self.learn(&residual);
+            return self.next_iteration();
         }
-        self.point = safe;
-        (self.cost, self.gradient) = objective.gradient(&safe);
+        if tries < 7 {
+            return Phase::Long(tries + 1);
+        }
+        // It guesses wrong, so what it remembers is from a place that looks different.
+        self.memory.clear();
+        Phase::Back
+    }
+
+    /// Takes the safe step.
+    fn fall_back(&mut self, objective: &impl Objective<S, M, H>) -> Phase {
+        self.point = self.base.safe;
+        (self.cost, self.gradient) = objective.gradient(&self.point);
         // Steps got short at a steep place, but this one may be flatter. Without this, it could crawl
         // forever.
-        let local = Self::safe_length(&(safe - from), &(self.gradient - slope));
+        let step = self.base.safe - self.base.point;
+        let local = Self::safe_length(&step, &(self.gradient - self.base.slope));
         let longer = local.map(|local| FloatCore::min(local, self.length * real(10.0)));
         if let Some(longer) = longer.filter(|longer| *longer > self.length * real(2.0)) {
             // Guesses are about steps of the same length, so begin again with them.
@@ -189,18 +309,18 @@ impl<S: Real, const M: usize, const H: usize, const K: usize> Panoc<S, M, H, K> 
             self.look(objective);
         } else {
             self.look(objective);
-            self.learn(&from, &residual);
+            self.learn(&-step);
         }
-        Progress::Running
+        self.next_iteration()
     }
 
-    /// The best allowed point so far.
+    /// The best point so far. It is allowed, and never worse than where it started.
     pub const fn best(&self) -> &SMatrix<S, M, H> {
-        &self.safe
+        &self.best
     }
 
     /// How far it still is from being done, to compare with the tolerance. Infinity if the cost or its
-    /// slope is infinite or NaN here.
+    /// slope is infinite or NaN here, or not known yet.
     pub fn remaining(&self) -> S {
         if !self.is_valid() {
             return <S as FloatCore>::infinity();
@@ -241,21 +361,9 @@ impl<S: Real, const M: usize, const H: usize, const K: usize> Panoc<S, M, H, K> 
         self.residual = self.point - self.safe;
     }
 
-    /// Shortens the step until it is really safe: the cost at its end must not be higher than that of a
-    /// parabola which touches it here. `false` if that never happens.
-    fn shorten(&mut self, objective: &impl Objective<S, M, H>) -> bool {
-        let rounding = <S as FloatCore>::epsilon() * real(10.0) * FloatCore::abs(self.cost);
-        for _ in 0..40 {
-            let parabola = self.cost - self.gradient.dot(&self.residual)
-                + self.residual.norm_squared() * real(CAUTION / 2.0) / self.length;
-            if objective.cost(&self.safe) <= parabola + rounding {
-                return true;
-            }
-            self.length *= real(0.5);
-            self.memory.clear();
-            self.look(objective);
-        }
-        false
+    /// Close to the end, the cost only changes by rounding.
+    fn rounding(&self) -> S {
+        <S as FloatCore>::epsilon() * real(10.0) * FloatCore::abs(self.cost)
     }
 
     /// What has to fall with each step. It is the cost, but without corners at the limits. (This is
@@ -265,9 +373,10 @@ impl<S: Real, const M: usize, const H: usize, const K: usize> Panoc<S, M, H, K> 
             + self.residual.norm_squared() * real(0.5) / self.length
     }
 
-    fn learn(&mut self, from: &SMatrix<S, M, H>, residual: &SMatrix<S, M, H>) {
+    /// Remembers what the last step did to the residual.
+    fn learn(&mut self, residual: &SMatrix<S, M, H>) {
         self.memory
-            .add(&(self.point - from), &(self.residual - residual));
+            .add(&(self.point - self.base.point), &(self.residual - residual));
     }
 }
 

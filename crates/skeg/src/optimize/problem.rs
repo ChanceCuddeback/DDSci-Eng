@@ -1,3 +1,5 @@
+use core::task::Poll;
+
 use nalgebra::{SMatrix, SVector};
 
 use super::{
@@ -6,7 +8,10 @@ use super::{
     number::{add, varying},
     sets::Set,
 };
-use crate::real::{Real, real};
+use crate::{
+    Anytime, Controller, Elapsed,
+    real::{Real, all_finite, real},
+};
 
 /// Something to minimize by choosing `M` numbers, with `C` limits.
 ///
@@ -53,8 +58,8 @@ pub struct Answer<S, const M: usize> {
     pub status: Status,
     /// The most that it breaks one of the [other limits](Problem::excess). 0 if it keeps them all.
     pub excess: S,
-    /// How many iterations it took.
-    pub iterations: u32,
+    /// How much it computed. Each cost counts as one, and each gradient as three.
+    pub passes: u32,
 }
 
 /// Finds the best choice for a [`Problem`], again and again while its parameters change.
@@ -105,9 +110,24 @@ pub struct Answer<S, const M: usize> {
 pub struct Optimizer<S, P, const M: usize, const C: usize = 0, const K: usize = 8> {
     problem: P,
     search: Search<S, M, 1, K>,
+    memory: OptimizerState<S, M, C>,
+    /// While it is searching: how much the limits count.
+    run: Option<Limits<S, C, 1>>,
+}
+
+/// What an [`Optimizer`] remembers: its last answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "S: nalgebra::Scalar + serde::Serialize",
+        deserialize = "S: nalgebra::Scalar + serde::Deserialize<'de>"
+    ))
+)]
+pub struct OptimizerState<S, const M: usize, const C: usize> {
     choice: SVector<S, M>,
     limits: Limits<S, C, 1>,
-    is_running: bool,
 }
 
 impl<S, P, const M: usize, const C: usize, const K: usize> Optimizer<S, P, M, C, K>
@@ -121,17 +141,20 @@ where
         search.weight = real(10.0);
         Self {
             problem,
-            limits: Limits::new(search.weight),
+            memory: OptimizerState {
+                choice: SVector::zeros(),
+                limits: Limits::new(search.weight),
+            },
             search,
-            choice: SVector::zeros(),
-            is_running: false,
+            run: None,
         }
     }
 
-    /// The most iterations for one answer. It is 100 unless you change it.
+    /// How much it may compute for one answer. Each cost counts as one, and each gradient as three. It is
+    /// 500 unless you change it.
     #[must_use]
-    pub const fn with_iterations(mut self, most: u32) -> Self {
-        self.search.iterations = most;
+    pub const fn with_passes(mut self, most: u32) -> Self {
+        self.search.passes = most;
         self
     }
 
@@ -153,7 +176,7 @@ where
     pub fn with_limits(mut self, excess: S, weight: S) -> Self {
         self.search.excess = excess;
         self.search.weight = weight;
-        self.limits = Limits::new(weight);
+        self.memory.limits = Limits::new(weight);
         self
     }
 
@@ -162,60 +185,110 @@ where
         &self.problem
     }
 
-    /// The problem, to change a parameter. That stops a search that has [begun](Self::begin).
+    /// The problem, to change a parameter. That stops a search that has [begun](Anytime::begin).
     pub const fn problem_mut(&mut self) -> &mut P {
-        self.is_running = false;
+        self.run = None;
         &mut self.problem
     }
 
     /// Starts the next search here instead of at the last answer.
     pub const fn suggest(&mut self, choice: SVector<S, M>) {
-        self.is_running = false;
-        self.choice = choice;
+        self.run = None;
+        self.memory.choice = choice;
     }
 
     /// Finds the best choice. `None` if the cost or its slope is NaN or infinite at the start.
     pub fn solve(&mut self) -> Option<Answer<S, M>> {
-        if !self.begin() {
-            return None;
-        }
+        self.start();
         loop {
-            // It ends, because it only does so many iterations.
-            if let Some(answer) = self.advance() {
-                return Some(answer);
+            // It ends, because its work is limited.
+            if let Poll::Ready(answer) = self.go_on() {
+                return answer;
             }
         }
     }
 
-    /// Begins to search, to let other things run in between. Then call [`advance`](Self::advance) until
-    /// there is an answer. `false` if the cost or its slope is NaN or infinite at the start.
-    pub fn begin(&mut self) -> bool {
-        let limits = self.limits;
-        self.is_running = self
-            .search
-            .begin(&Written(&self.problem), &mut self.limits, self.choice);
-        if !self.is_running {
-            self.limits = limits;
-        }
-        self.is_running
+    fn go_on(&mut self) -> Poll<Option<Answer<S, M>>> {
+        let Some(limits) = &mut self.run else {
+            return Poll::Ready(None);
+        };
+        let Poll::Ready(outcome) = self.search.advance(&Written(&self.problem), limits) else {
+            return Poll::Pending;
+        };
+        let limits = *limits;
+        self.run = None;
+        let choice = *self.search.best();
+        // If time ran out before the first cost, nobody has checked it yet.
+        Poll::Ready(outcome.ok().filter(|_| all_finite(&choice)).map(|outcome| {
+            self.memory = OptimizerState { choice, limits };
+            Answer {
+                choice,
+                status: outcome.status,
+                excess: outcome.excess,
+                passes: outcome.passes,
+            }
+        }))
     }
 
-    /// Does one more iteration. `None` if it needs more of them, or if nothing has [begun](Self::begin).
-    pub fn advance(&mut self) -> Option<Answer<S, M>> {
-        if !self.is_running {
+    fn start(&mut self) {
+        let mut limits = self.memory.limits;
+        self.search
+            .begin(&Written(&self.problem), &mut limits, self.memory.choice);
+        self.run = Some(limits);
+    }
+}
+
+/// Its input is a new version of the problem, such as one with another target.
+impl<S, P, const M: usize, const C: usize, const K: usize> Controller for Optimizer<S, P, M, C, K>
+where
+    S: Real,
+    P: Problem<S, M, C> + Clone,
+{
+    type Scalar = S;
+    type Input = P;
+    type Output = Answer<S, M>;
+    type State = OptimizerState<S, M, C>;
+
+    fn step(&mut self, problem: &P, time: Elapsed<S>) -> Option<Answer<S, M>> {
+        if !self.begin(problem, time) {
             return None;
         }
-        let outcome = self
-            .search
-            .advance(&Written(&self.problem), &mut self.limits)?;
-        self.is_running = false;
-        self.choice = *self.search.best();
-        Some(Answer {
-            choice: self.choice,
-            status: outcome.status,
-            excess: outcome.excess,
-            iterations: outcome.iterations,
-        })
+        self.finish()
+    }
+
+    fn state(&self) -> Self::State {
+        self.memory
+    }
+
+    fn restore(&mut self, state: Self::State) {
+        self.run = None;
+        self.memory = state;
+    }
+}
+
+/// Each portion is at most one gradient.
+impl<S, P, const M: usize, const C: usize, const K: usize> Anytime for Optimizer<S, P, M, C, K>
+where
+    S: Real,
+    P: Problem<S, M, C> + Clone,
+{
+    /// The time makes no difference, but it has to be valid.
+    fn begin(&mut self, problem: &P, time: Elapsed<S>) -> bool {
+        self.run = None;
+        if !time.is_valid() {
+            return false;
+        }
+        self.problem = problem.clone();
+        self.start();
+        true
+    }
+
+    fn advance(&mut self) -> Poll<Option<Answer<S, M>>> {
+        self.go_on()
+    }
+
+    fn wrap_up(&mut self) {
+        self.search.wrap_up();
     }
 }
 

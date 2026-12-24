@@ -4,9 +4,11 @@
 
 mod common;
 
+use core::task::Poll;
+
 use common::Rng;
 use skeg::{
-    Controller, Elapsed,
+    Anytime, Controller, Elapsed,
     kalman::Estimate,
     nalgebra::{self, Matrix1, Matrix2, SVector, Vector1, Vector2},
     optimize::{Mhe, Number, Observed, Seen, Status},
@@ -63,7 +65,7 @@ fn it_is_a_kalman_filter_if_all_is_linear() {
     fn check<const H: usize>() {
         let mut rng = Rng(11);
         let mut ours = Mhe::<f64, _, 2, 1, 1, H>::new(Spring, unsure())
-            .with_iterations(1000)
+            .with_passes(10_000)
             .with_tolerance(1e-9);
         let Estimate {
             mean: mut x,
@@ -203,7 +205,7 @@ fn it_knows_that_there_is_no_negative_pressure() {
         let (readings, end) = reactor();
         let mut filter = Mhe::<S, _, 2, 0, 1, 10, 2>::new(Careful, guess());
         let mut state = Vector2::zeros();
-        let mut iterations = 0;
+        let mut passes = 0;
         for (i, reading) in readings.iter().enumerate() {
             let seen = Seen {
                 input: SVector::zeros(),
@@ -214,10 +216,10 @@ fn it_knows_that_there_is_no_negative_pressure() {
             state = belief
                 .state
                 .map(|x| nalgebra::try_convert::<S, f64>(x).unwrap());
-            iterations += belief.iterations;
+            passes += belief.passes;
             assert!(state.min() > -0.02, "{i}: {belief:?}");
         }
-        println!("{state:?} should be {end:?}, {iterations} iterations");
+        println!("{state:?} should be {end:?}, {passes} passes");
         assert!((state - end).norm() < 0.15, "{state} {end}");
     }
     check::<f64>();
@@ -277,7 +279,7 @@ fn a_wrong_reading_hardly_moves_it() {
             let belief = filter.step(&seen, Elapsed::seconds(dt)).unwrap();
             if i == 14 {
                 // Nothing new, so it is done as soon as it has checked that.
-                assert!(belief.iterations <= 2, "{belief:?}");
+                assert!(belief.passes <= 12, "{belief:?}");
             }
             if i >= 15 {
                 worst = worst.max(belief.state[0].abs());
@@ -317,12 +319,12 @@ fn nonsense_changes_nothing() {
             assert_eq!(filter.step(&seen(0.2), forever), None, "{i}");
         }
         assert_eq!(filter.state(), before);
-        assert_eq!(filter.advance(), None);
+        assert_eq!(filter.advance(), Poll::Ready(None));
         assert!(filter.step(&seen(0.2), time).is_some());
     }
 }
 
-/// Other work can go on between iterations, and the answer is the same.
+/// Other work can go on between the portions, and the answer is the same.
 #[test]
 fn it_can_work_in_small_portions_and_go_on_later() {
     let new = || Mhe::<f64, _, 2, 1, 1, 4>::new(Spring, unsure());
@@ -332,8 +334,8 @@ fn it_can_work_in_small_portions_and_go_on_later() {
         let expected = at_once.step(&seen, time);
         assert!(portions.begin(&seen, time));
         let belief = loop {
-            if let Some(belief) = portions.advance() {
-                break belief;
+            if let Poll::Ready(belief) = portions.advance() {
+                break belief.unwrap();
             }
         };
         assert_eq!(Some(belief), expected);

@@ -35,7 +35,7 @@ pub mod ukf;
 mod uncertain;
 
 pub use either::Either;
-pub use elapsed::{Controller, Elapsed};
+pub use elapsed::{Anytime, Constant, Controller, Elapsed, Policy};
 #[cfg(feature = "nalgebra")]
 pub use nalgebra;
 pub use uncertain::Uncertain;

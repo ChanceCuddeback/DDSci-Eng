@@ -1,14 +1,17 @@
+use core::{ops::ControlFlow, task::Poll};
+
 use nalgebra::{SMatrix, SVector};
 use num_traits::float::FloatCore;
 
 use super::{
-    Limit, Number, Objective, Slope, Status,
-    limits::{Limited, Limits, Search},
+    Limit, Number, Objective, Plan, Slope, Status,
+    limits::{Limited, Limits, Outcome, Search},
     number::{add, varying},
+    plan::Track,
     sets::Set,
 };
 use crate::{
-    Controller, Elapsed,
+    Anytime, Controller, Elapsed,
     real::{Real, all_finite, real},
 };
 
@@ -78,8 +81,8 @@ pub struct Decision<S, const M: usize> {
     pub status: Status,
     /// The most that the plan breaks one of the [other limits](Task::excess). 0 if it keeps them all.
     pub excess: S,
-    /// How many iterations it took.
-    pub iterations: u32,
+    /// How much it computed, in passes through the plan. See [`Mpc::with_passes`].
+    pub passes: u32,
 }
 
 /// What an [`Mpc`] remembers: its last plan.
@@ -92,9 +95,8 @@ pub struct Decision<S, const M: usize> {
         deserialize = "S: nalgebra::Scalar + serde::Deserialize<'de>"
     ))
 )]
-pub struct MpcState<S, const M: usize, const H: usize, const C: usize> {
-    /// The inputs of all steps.
-    inputs: SMatrix<S, M, H>,
+pub struct MpcState<S, const N: usize, const M: usize, const H: usize, const C: usize> {
+    track: Track<S, N, M, H>,
     /// How much the other limits count.
     limits: Limits<S, C, H>,
     /// How much of a step has passed since the plan last moved on.
@@ -148,13 +150,14 @@ pub struct MpcState<S, const M: usize, const H: usize, const C: usize> {
 ///
 /// # Time
 ///
-/// **Solving takes a while, and it varies.** [`with_iterations`](Self::with_iterations) sets the most
-/// that it may do. Measure on your chip how long one iteration takes. If a plan is ready only after a
-/// good part of a step, tell it the state at which it will be ready, for instance with
-/// [`Kalman::predict`](crate::kalman::Kalman::predict).
+/// **Solving takes a while.** [`with_passes`](Self::with_passes) sets how much it may compute. Measure on
+/// your chip how long one pass takes.
 ///
 /// [`step`](Controller::step) computes in one go, and nothing else runs meanwhile on the same
-/// executor. To let others have a turn, use [`begin`](Self::begin) and [`advance`](Self::advance).
+/// executor. It is also [`Anytime`], so that others can have a turn in between.
+///
+/// If something must never be late, let a fast loop follow the [`plan`](Self::plan), and this one make the
+/// next plan in the background. Turn on the [feedback](Self::with_feedback) then.
 ///
 /// # What it cannot do
 ///
@@ -166,7 +169,7 @@ pub struct MpcState<S, const M: usize, const H: usize, const C: usize> {
 /// - **A plan that ran out of time may break the [other limits](Task::excess).** It only keeps those of
 ///   the inputs for sure. Look at [`Decision::excess`], and do not rely on this for safety.
 /// - **It does not know how wrong the model is.** Leave some room at all limits, and use short steps, because
-///   it only notices an error at the next one. More iterations do not help against that. Try it in a
+///   it only notices an error at the next one. More computing does not help against that. Try it in a
 ///   simulation whose parameters are 10 % off.
 /// - **Long plans of unstable systems** are hard on the numbers, because a small change at first makes a
 ///   large one at the end. Plan about as long as the system takes to react, and not much longer.
@@ -183,10 +186,47 @@ pub struct Mpc<
     task: P,
     /// How long a step is, in seconds.
     step: S,
+    /// How much errors of the state and of the input count, for the gains.
+    weights: Option<(SVector<S, N>, SVector<S, M>)>,
     search: Search<S, M, H, K>,
-    memory: MpcState<S, M, H, C>,
-    /// Where the plan in the making starts.
-    from: Option<SVector<S, N>>,
+    memory: MpcState<S, N, M, H, C>,
+    run: Option<Run<S, N, H, C>>,
+}
+
+/// A plan in the making.
+#[derive(Clone, Copy, Debug)]
+struct Run<S, const N: usize, const H: usize, const C: usize> {
+    from: SVector<S, N>,
+    phase: Phase<S>,
+    /// How much of it is left of the last plan.
+    shift: Shift<S>,
+    /// The time since the plan that it remembers, in seconds.
+    waited: S,
+    limits: Limits<S, C, H>,
+    is_late: bool,
+    passes: u32,
+}
+
+/// What it does next.
+#[derive(Clone, Copy, Debug)]
+enum Phase<S> {
+    /// Sees where the last plan leads from here, with its gains.
+    Repair,
+    /// Looks for a better one.
+    Search,
+    /// Sees where that leads.
+    Trace(Outcome<S>),
+    /// Works out how to stay on it.
+    Stabilize(Outcome<S>),
+}
+
+/// How far the time has moved on in the last plan.
+#[derive(Clone, Copy, Debug)]
+struct Shift<S> {
+    /// Whole steps, to the nearest one. `None` if the plan is over.
+    steps: Option<usize>,
+    /// What is left of a step, from -0.5 to 0.5.
+    rest: S,
 }
 
 impl<S, P, const N: usize, const M: usize, const H: usize, const C: usize, const K: usize>
@@ -209,16 +249,40 @@ where
         Self {
             task,
             step: seconds,
-            memory: Self::blank(search.weight),
+            weights: None,
+            memory: MpcState {
+                track: Track::blank(),
+                limits: Limits::new(search.weight),
+                passed: S::zero(),
+            },
             search,
-            from: None,
+            run: None,
         }
     }
 
-    /// The most iterations for one step. It is 100 unless you change it.
+    /// How much it may compute for one plan, in passes: simulations of the model from the start of the plan to
+    /// its end. A gradient counts as three. It is 500 unless you change it.
+    ///
+    /// It needs up to 8 more to begin and to finish.
     #[must_use]
-    pub const fn with_iterations(mut self, most: u32) -> Self {
-        self.search.iterations = most;
+    pub const fn with_passes(mut self, most: u32) -> Self {
+        self.search.passes = most;
+        self
+    }
+
+    /// Works out how to stay on the plan if something pushes the system away from it.
+    ///
+    /// The weights say how bad it is to be off by 1, for each number of the state and of the input. As for
+    /// an [LQR](crate::design::lqr), only their ratios count, and those of the input must be above 0. The
+    /// weights of your cost are a good start.
+    ///
+    /// **Use this for anything that falls over by itself.** It makes two things better. A [`Plan`] can
+    /// hold its course until the next one is ready. And the next one starts from the corrected plan.
+    /// Without that, a small error at the start makes the old plan useless at its end, and then the solver
+    /// can jump to a very different one.
+    #[must_use]
+    pub const fn with_feedback(mut self, state: SVector<S, N>, input: SVector<S, M>) -> Self {
+        self.weights = Some((state, input));
         self
     }
 
@@ -257,7 +321,7 @@ where
 
     /// The planned inputs, one column for each step.
     pub const fn inputs(&self) -> &SMatrix<S, M, H> {
-        &self.memory.inputs
+        &self.memory.track.inputs
     }
 
     /// Where the plan leads from a state: the state after each step.
@@ -266,7 +330,7 @@ where
         core::array::from_fn(|k| {
             state = self
                 .task
-                .next(&state, &self.memory.inputs.column(k).into_owned());
+                .next(&state, &self.memory.track.inputs.column(k).into_owned());
             state
         })
     }
@@ -274,83 +338,132 @@ where
     /// Starts to plan with these inputs instead of zeros. If there are several good ways to do
     /// something, this decides which one it finds.
     pub fn suggest(&mut self, inputs: SMatrix<S, M, H>) {
-        self.memory.inputs = inputs;
+        self.memory.track = Track {
+            inputs,
+            ..Track::blank()
+        };
     }
 
-    /// Begins to plan from a state. Then call [`advance`](Self::advance) until there is a decision.
+    /// The last plan, for a loop that is faster than this. See [`Plan`].
     ///
-    /// `false` if the state or the time makes no sense, or if the model gives NaN or infinity for it.
-    /// Nothing has changed then.
-    pub fn begin(&mut self, state: &SVector<S, N>, time: Elapsed<S>) -> bool {
-        self.from = None;
-        if !(all_finite(state) && time.is_valid()) {
-            return false;
+    /// It starts when the state was measured that it is made for, and not when it is ready.
+    pub fn plan(&self) -> Plan<S, P, N, M, H, C>
+    where
+        P: Clone,
+    {
+        Plan {
+            task: self.task.clone(),
+            step: self.step,
+            track: self.memory.track,
         }
-        let before = self.memory;
-        self.move_on(time.since_last);
-        if !self.start(state) {
-            // The old plan leads nowhere from here. Try without one.
-            self.memory = Self::blank(self.search.weight);
-            if !self.start(state) {
-                self.memory = before;
-                return false;
+    }
+
+    fn shift(&self, seconds: S) -> Shift<S> {
+        let half = real::<S>(0.5);
+        let mut rest = self.memory.passed + seconds / self.step;
+        if rest >= real::<S>(H as f64) {
+            return Shift {
+                steps: None,
+                rest: S::zero(),
+            };
+        }
+        let mut steps = 0;
+        while rest >= half {
+            rest -= S::one();
+            steps += 1;
+        }
+        Shift {
+            steps: Some(steps),
+            rest,
+        }
+    }
+
+    /// The rest of the last plan, corrected for where it really is. The last input stays for new steps.
+    fn repaired(&self, from: &SVector<S, N>, shift: Shift<S>) -> SMatrix<S, M, H> {
+        let mut inputs = SMatrix::zeros();
+        let Some(steps) = shift.steps else {
+            return inputs;
+        };
+        let (track, allowed) = (&self.memory.track, self.task.allowed());
+        let mut state = *from;
+        for k in 0..H {
+            let mut input = track
+                .command(&state, k + steps, shift.rest)
+                .unwrap_or_else(|| track.inputs.column(H - 1).into_owned());
+            allowed.project(&mut input);
+            inputs.set_column(k, &input);
+            state = self.task.next(&state, &input);
+        }
+        inputs
+    }
+
+    fn search(&mut self, run: &mut Run<S, N, H, C>, inputs: SMatrix<S, M, H>) {
+        let problem = Shooting::new(&self.task, &run.from);
+        self.search.begin(&problem, &mut run.limits, inputs);
+        if run.is_late {
+            self.search.wrap_up();
+        }
+        run.phase = Phase::Search;
+    }
+
+    /// Does what comes next. `Break` if that was the last thing.
+    fn go_on(&mut self, run: &mut Run<S, N, H, C>) -> ControlFlow<Option<Decision<S, M>>> {
+        match run.phase {
+            Phase::Repair => {
+                run.passes += 1;
+                let inputs = self.repaired(&run.from, run.shift);
+                self.search(run, inputs);
+            }
+            Phase::Search => {
+                let problem = Shooting::new(&self.task, &run.from);
+                match self.search.advance(&problem, &mut run.limits) {
+                    Poll::Pending => {}
+                    Poll::Ready(Ok(outcome)) => run.phase = Phase::Trace(outcome),
+                    // The old plan leads nowhere from here. Try without one.
+                    Poll::Ready(Err(start)) if run.shift.steps.is_some() => {
+                        run.passes += start.passes;
+                        run.shift.steps = None;
+                        run.limits = Limits::new(self.search.weight);
+                        self.search(run, SMatrix::zeros());
+                    }
+                    Poll::Ready(Err(_)) => return ControlFlow::Break(None),
+                }
+            }
+            Phase::Trace(outcome) => {
+                run.passes += 1;
+                let track = Track::new(&self.task, &run.from, *self.search.best());
+                // If time ran out before the first cost, nobody has checked it yet.
+                if !(all_finite(&track.states) && all_finite(&track.end)) {
+                    return ControlFlow::Break(None);
+                }
+                self.memory = MpcState {
+                    track,
+                    limits: run.limits,
+                    passed: run.shift.rest,
+                };
+                run.waited = S::zero();
+                if self.weights.is_none() {
+                    return ControlFlow::Break(Some(self.decision(run, outcome)));
+                }
+                run.phase = Phase::Stabilize(outcome);
+            }
+            Phase::Stabilize(outcome) => {
+                run.passes += 2;
+                if let Some(weights) = &self.weights {
+                    self.memory.track.stabilize(&self.task, weights);
+                }
+                return ControlFlow::Break(Some(self.decision(run, outcome)));
             }
         }
-        self.from = Some(*state);
-        true
+        ControlFlow::Continue(())
     }
 
-    /// Does one more iteration. `None` if it needs more of them, or if nothing has [begun](Self::begin).
-    pub fn advance(&mut self) -> Option<Decision<S, M>> {
-        let problem = Shooting {
-            task: &self.task,
-            from: self.from.as_ref()?,
-        };
-        let outcome = self.search.advance(&problem, &mut self.memory.limits)?;
-        self.from = None;
-        self.memory.inputs = *self.search.best();
-        Some(Decision {
-            input: self.memory.inputs.column(0).into_owned(),
+    fn decision(&self, run: &Run<S, N, H, C>, outcome: Outcome<S>) -> Decision<S, M> {
+        Decision {
+            input: self.memory.track.inputs.column(0).into_owned(),
             status: outcome.status,
             excess: outcome.excess,
-            iterations: outcome.iterations,
-        })
-    }
-
-    fn start(&mut self, from: &SVector<S, N>) -> bool {
-        let problem = Shooting {
-            task: &self.task,
-            from,
-        };
-        let inputs = self.memory.inputs;
-        self.search.begin(&problem, &mut self.memory.limits, inputs)
-    }
-
-    /// Drops the steps of the plan that are over. The last input stays for the new ones.
-    fn move_on(&mut self, seconds: S) {
-        let half = real::<S>(0.5);
-        let mut passed = self.memory.passed + seconds / self.step;
-        if passed >= real::<S>(H as f64) {
-            self.memory = Self::blank(self.search.weight);
-            return;
-        }
-        // To the nearest step.
-        while passed >= half {
-            passed -= S::one();
-            for k in 1..H {
-                let input = self.memory.inputs.column(k).into_owned();
-                self.memory.inputs.set_column(k - 1, &input);
-            }
-            self.memory.limits.move_on();
-        }
-        self.memory.passed = passed;
-    }
-
-    fn blank(weight: S) -> MpcState<S, M, H, C> {
-        MpcState {
-            inputs: SMatrix::zeros(),
-            limits: Limits::new(weight),
-            passed: S::zero(),
+            passes: run.passes + outcome.passes,
         }
     }
 }
@@ -364,18 +477,14 @@ where
     type Scalar = S;
     type Input = SVector<S, N>;
     type Output = Decision<S, M>;
-    type State = MpcState<S, M, H, C>;
+    type State = MpcState<S, N, M, H, C>;
 
+    /// `None` also if the model gives NaN or infinity for the state.
     fn step(&mut self, state: &SVector<S, N>, time: Elapsed<S>) -> Option<Decision<S, M>> {
         if !self.begin(state, time) {
             return None;
         }
-        loop {
-            // It ends, because it only does so many iterations.
-            if let Some(decision) = self.advance() {
-                return Some(decision);
-            }
-        }
+        self.finish()
     }
 
     fn state(&self) -> Self::State {
@@ -383,8 +492,61 @@ where
     }
 
     fn restore(&mut self, state: Self::State) {
-        self.from = None;
+        self.run = None;
         self.memory = state;
+    }
+}
+
+/// Each portion is at most one gradient, or the gains of the plan, which take about as long.
+impl<S, P, const N: usize, const M: usize, const H: usize, const C: usize, const K: usize> Anytime
+    for Mpc<S, P, N, M, H, C, K>
+where
+    S: Real,
+    P: Task<S, N, M, C>,
+{
+    fn begin(&mut self, state: &SVector<S, N>, time: Elapsed<S>) -> bool {
+        if !(all_finite(state) && time.is_valid()) {
+            self.run = None;
+            return false;
+        }
+        // The time of a plan that was not finished counts as well.
+        let waited = self.run.map_or_else(S::zero, |run| run.waited) + time.since_last;
+        let shift = self.shift(waited);
+        let mut limits = self.memory.limits;
+        match shift.steps {
+            Some(steps) => (0..steps).for_each(|_| limits.move_on()),
+            None => limits = Limits::new(self.search.weight),
+        }
+        self.run = Some(Run {
+            from: *state,
+            phase: Phase::Repair,
+            shift,
+            waited,
+            limits,
+            is_late: false,
+            passes: 0,
+        });
+        true
+    }
+
+    fn advance(&mut self) -> Poll<Option<Decision<S, M>>> {
+        let Some(mut run) = self.run.take() else {
+            return Poll::Ready(None);
+        };
+        match self.go_on(&mut run) {
+            ControlFlow::Break(decision) => Poll::Ready(decision),
+            ControlFlow::Continue(()) => {
+                self.run = Some(run);
+                Poll::Pending
+            }
+        }
+    }
+
+    fn wrap_up(&mut self) {
+        if let Some(run) = &mut self.run {
+            run.is_late = true;
+            self.search.wrap_up();
+        }
     }
 }
 

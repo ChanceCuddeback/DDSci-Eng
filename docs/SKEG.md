@@ -79,7 +79,8 @@ model, for windows of 2 to 20 readings, and the same as IPOPT for the cart-pendu
 reactor of Haseltine and Rawlings (2005) right, for which an extended Kalman filter ends up with a negative
 pressure.
 
-**How many iterations?** A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
+**How much computing?** (This and the next table are from the first version, which counted iterations. One is
+about 5 of the passes that count now. They were made without feedback.) A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
 60 random starts each, with a model that is exactly right:
 
 | Iterations per step | Upright after 8 s | Went over the end by more than 2 cm | Furthest |
@@ -111,8 +112,34 @@ instructions for each iteration, and 709 000 for a plan with up to 10 of them. T
 For one every 25 ms, that needs a chip with
 roughly 80 to 150 MHz, at one to two cycles for each instruction. The planner keeps 2.9 KB.
 
+That was without feedback. With gains along the plan and a budget of 50 passes, which is what Surf's demo uses now, a
+plan takes about 885 000 instructions, and finding the state and planning took 1.72 million at most.
+
 It was 18 times as much at first, because `libm` computes the sine of an `f32` in `f64`, and that chip does
 that in software. Models use a sine of our own now.
+
+### Next to something with hard deadlines
+
+A solver takes a while, and nobody knows how long in advance. So nothing with a hard deadline may wait for
+it. Skeg has two promises for that, and [Surf](https://github.com/ChanceCuddeback/Surf) builds on them.
+
+- **`Anytime`: work in small portions.** `Mpc`, `Mhe` and `Optimizer` ask the model for one gradient at a time,
+  whatever the problem is. An iteration of the solver would not do: it needed between 4 and 28 passes
+  through the model. The budget counts passes for the same reason. When time is up, a few more portions
+  give the best answer so far, and it always respects the limits of the inputs.
+- **`Policy`: an answer for the coming moments.** A solver does not hand over a command, but a rule that a fast
+  loop can ask at any time and that costs next to nothing. For `Mpc` that is a `Plan`. It expires.
+
+**A plan needs feedback.** With the inputs alone, a pendulum that already stood upright fell over again
+and again when its sensors were poor: 69 times in 30 runs of 10 s. A small error made the old plan useless
+at its end, and the solver found another good way, once more around. More computing did not help. With
+gains along the plan (`with_feedback`) it never fell, also not if each plan came a whole step late. The gains
+do two things: they hold the course between two plans, and they correct the old plan before the next one
+starts from it.
+
+The gains are computed as if the last step went on for the length of another plan. At first, they were not, so there
+was almost none at the end: nothing seemed to come after it. That went unnoticed until a solver was late, because
+the last steps are what a loop uses then.
 
 ### Estimating with it
 
@@ -122,11 +149,12 @@ deviation. What is older than the window becomes one estimate, as in a Kalman fi
 that go through the best explanation, and not through what it thought at first.
 
 **It does not replace the Kalman filters.** For the cart-pendulum with two encoders, `Ukf` is as good: the
-errors of both were within 15 % of each other. And it is 21 times cheaper. On an emulated Cortex-M4F, `Mhe`
-takes 164 000 instructions for a reading, with a window of 5 and 5 iterations, and `Ukf` takes 7 900. With some wrong readings, a `Ukf` with a
+errors of both were within 15 % of each other. And it is 19 times cheaper. On an emulated Cortex-M4F, `Mhe`
+takes 147 000 instructions for a reading, with a window of 5 and about 25 passes, and `Ukf` takes 7 800. With some wrong readings, a `Ukf` with a
 gate was better at the angle. `Mhe` is for limits, and for bad first guesses.
 
-**5 to 10 iterations for each reading are enough** there. With 1000, the errors were the same to 1 %.
+**20 to 50 passes for each reading are enough** there. With a hundred times as many, the errors were the same
+to 1 %.
 
 ## Later
 
