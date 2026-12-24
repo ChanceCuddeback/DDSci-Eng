@@ -267,7 +267,7 @@ impl<T: Real, const N: usize> Motion<T, N> for LinearMotion<T, N> {
 /// same until you [change](Self::set_command) it, which is what a motor driver does.
 ///
 /// ```
-/// use skeg::Elapsed;
+/// use skeg::{Controller, Elapsed};
 /// use skeg::kalman::{Actuated, Estimate, Kalman, LinearMotion, ScalarSensor};
 /// use skeg::nalgebra::{Matrix2, RowVector2, Vector1, Vector2};
 ///
