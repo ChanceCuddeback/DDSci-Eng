@@ -41,17 +41,20 @@ use num_traits::float::FloatCore;
 use crate::{
     Controller, Elapsed, Policy,
     kalman::{Actuated, Estimate, Fused, Kalman, KalmanState, SensorModel},
+    manifold::Manifold,
     real::{Real, all_finite},
 };
 
 /// Commands that are proportional to how far the state is from where it should be:
-/// `command = -gain * (state - target)`.
+/// `command = gain * (target - state)`.
 ///
-/// `N` is the size of the state and `M` the number of commands.
+/// `N` is the size of the state and `M` the number of commands. `X` is the type of the state. It is a vector
+/// unless you say something else, such as an orientation. For any other [`Manifold`], the difference is the
+/// step from the state to the target, so it takes the short way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StateFeedback<T, const N: usize, const M: usize> {
+pub struct StateFeedback<T, const N: usize, const M: usize, X = SVector<T, N>> {
     gain: SMatrix<T, M, N>,
-    target: SVector<T, N>,
+    target: X,
     limit: T,
 }
 
@@ -61,6 +64,19 @@ impl<T: Real, const N: usize, const M: usize> StateFeedback<T, N, M> {
         Self {
             gain,
             target: SVector::zeros(),
+            limit: <T as FloatCore>::max_value(),
+        }
+    }
+}
+
+impl<T: Real, const N: usize, const M: usize, X: Manifold<T, N>> StateFeedback<T, N, M, X> {
+    /// Steers towards a state, without a limit. See [`set_target`](Self::set_target).
+    ///
+    /// The gain multiplies the step from the state to the target.
+    pub fn towards(target: X, gain: SMatrix<T, M, N>) -> Self {
+        Self {
+            gain,
+            target,
             limit: <T as FloatCore>::max_value(),
         }
     }
@@ -81,30 +97,34 @@ impl<T: Real, const N: usize, const M: usize> StateFeedback<T, N, M> {
     ///
     /// It has to be a state in which the system can stay without a command, such as another position at
     /// rest. If holding it takes a force, some error remains.
-    pub const fn set_target(&mut self, target: SVector<T, N>) {
+    pub const fn set_target(&mut self, target: X) {
         self.target = target;
     }
 
     /// Where it goes at present.
-    pub const fn target(&self) -> &SVector<T, N> {
+    pub const fn target(&self) -> &X {
         &self.target
     }
 
     /// The command for a state, or `None` if that is not finite.
-    pub fn command(&self, state: &SVector<T, N>) -> Option<SVector<T, M>> {
-        let wanted = self.gain * (self.target - state);
+    pub fn command(&self, state: &X) -> Option<SVector<T, M>> {
+        let wanted = self.gain * self.target.minus(state);
         all_finite(&wanted)
             .then(|| wanted.map(|u| FloatCore::max(FloatCore::min(u, self.limit), -self.limit)))
     }
 }
 
-impl<T: Real, const N: usize, const M: usize> Controller for StateFeedback<T, N, M> {
+impl<T, const N: usize, const M: usize, X> Controller for StateFeedback<T, N, M, X>
+where
+    T: Real,
+    X: Manifold<T, N>,
+{
     type Scalar = T;
-    type Input = SVector<T, N>;
+    type Input = X;
     type Output = SVector<T, M>;
     type State = ();
 
-    fn step(&mut self, input: &SVector<T, N>, _: Elapsed<T>) -> Option<SVector<T, M>> {
+    fn step(&mut self, input: &X, _: Elapsed<T>) -> Option<SVector<T, M>> {
         self.command(input)
     }
 
@@ -115,12 +135,16 @@ impl<T: Real, const N: usize, const M: usize> Controller for StateFeedback<T, N,
 
 /// It never expires. As a fallback, only use it where the straight lines are good enough, such as close to
 /// the target.
-impl<T: Real, const N: usize, const M: usize> Policy for StateFeedback<T, N, M> {
+impl<T, const N: usize, const M: usize, X> Policy for StateFeedback<T, N, M, X>
+where
+    T: Real,
+    X: Manifold<T, N>,
+{
     type Scalar = T;
-    type State = SVector<T, N>;
+    type State = X;
     type Command = SVector<T, M>;
 
-    fn command(&self, state: &SVector<T, N>, _: T) -> Option<SVector<T, M>> {
+    fn command(&self, state: &X, _: T) -> Option<SVector<T, M>> {
         Self::command(self, state)
     }
 }
