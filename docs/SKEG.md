@@ -75,13 +75,14 @@ way close to the first guess, and not always the best of all.
 
 | Iterations per step | Upright after 8 s | Went over the end by more than 2 cm | Furthest |
 |---|---|---|---|
-| 10 | 60 of 60 | 27 | 0.66 m |
+| 10 | 60 of 60 | 29 | 0.62 m |
 | 20 | 60 of 60 | 13 | 0.68 m |
-| 50 | 60 of 60 | 0 | 0.42 m |
-| 100 | 59 of 60 | 0 | 0.41 m |
+| 50 | 60 of 60 | 1 | 0.46 m |
+| 100 | 60 of 60 | 0 | 0.41 m |
 
-The one that was late hovered around straight down for 7 s and was up after 9 s. From there, all plans of
-1 s cost about the same, so nothing tells it where to go. `suggest` helps.
+These change a bit with any change of the last digits. In an earlier count, one of the 60 hovered around
+straight down for 7 s first. From there, all plans of 1 s cost about the same, so nothing tells it where to
+go. `suggest` helps.
 
 **How long is a step?** That matters more. With a motor of 5 N and 10 iterations per step, 5 starts with
 each of 5 pendulums, 4 of which are 10 to 20 % heavier, lighter, longer or shorter than the model says:
@@ -89,12 +90,20 @@ each of 5 pendulums, 4 of which are 10 to 20 % heavier, lighter, longer or short
 | Steps | Upright after 15 s | Went over the end by more than 2 cm |
 |---|---|---|
 | 20 of 50 ms | 15 of 25 | 0 |
-| 30 of 25 ms | 25 of 25 | 0 |
-| 20 of 25 ms | 25 of 25 | 7 |
-| 20 of 20 ms | 0 of 25 | 9 |
+| 30 of 25 ms | 25 of 25 | 1 |
+| 20 of 25 ms | 24 of 25 | 10 |
+| 20 of 20 ms | 0 of 25 | 10 |
 
 With 50 ms, it never catches a pendulum of another length, not even with perfect plans. With 0.4 s in all, it
 does not see that there is a way up.
+
+**What does it cost?** On an emulated Cortex-M4F, 30 steps of the cart-pendulum take about 153 000
+instructions for each iteration, and 709 000 for a plan with up to 10 of them. The longest took 1.9 million.
+For one every 25 ms, that needs a chip with
+roughly 80 to 150 MHz, at one to two cycles for each instruction. The planner keeps 2.9 KB.
+
+It was 18 times as much at first, because `libm` computes the sine of an `f32` in `f64`, and that chip does
+that in software. Models use a sine of our own now.
 
 ## Later
 
