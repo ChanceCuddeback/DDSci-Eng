@@ -39,6 +39,11 @@
 //! An orientation often comes with a vector, such as how fast it turns or how far off the gyroscope is.
 //! [`Pair`] puts two states into one. Nest it for more.
 //!
+//! # Orientations in space
+//!
+//! They need the third method as well, [`transport`](Manifold::transport), or a filter becomes sure of what
+//! it cannot know. `tests/common/rotation.rs` has an example, a unit quaternion.
+//!
 //! # Models
 //!
 //! Everything small is a step: errors, uncertainties, and what enters a Jacobian. So for a state `x`, a

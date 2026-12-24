@@ -122,10 +122,11 @@ impl<T: Real, const N: usize, X: Manifold<T, N>> Ukf<T, N, X> {
     /// short way round: 10° from 5° to 355°, and not 350°.
     ///
     /// For a sensor that measures a whole orientation, use [`update`](Self::update) with
-    /// [steps](Manifold::minus) from a copy of the present mean instead: `ukf.update(&reading.minus(&mean),
-    /// |x| x.minus(&mean), &noise)`. The noise is then about steps from the mean. If yours is about steps
-    /// from the reading, put `reading.transport(&mean.minus(&reading))` on its left side, and the
-    /// transposed one on its right.
+    /// [steps](Manifold::minus) from a copy of the present mean instead:
+    /// `ukf.update(&reading.minus(&mean), |x| x.minus(&mean), &noise)`.
+    ///
+    /// The noise is then about steps from the mean. If yours is about steps from the reading, use
+    /// `m * noise * m.transpose()`, where `m` is `reading.transport(&mean.minus(&reading))`.
     ///
     /// # Errors
     ///

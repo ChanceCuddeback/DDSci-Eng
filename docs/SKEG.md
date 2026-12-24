@@ -64,8 +64,7 @@ designs over.
 An uncertainty is about steps from the present state, and a correction moves that state. For an orientation, the axes
 of the body point elsewhere then, so the uncertainty has to be turned. By how much?
 
-The exact answer looks like the derivative of a step, the right Jacobian. It was in here at first, and it was wrong.
-It turns only about half as far as the body did. The unseen direction, such as the vertical if all that sensors see is
+The derivative of a step, the right Jacobian, looks like the exact answer, and is the wrong one here. It turns only about half as far as the body did. The unseen direction, such as the vertical if all that sensors see is
 what is up, then no longer matches what the filter takes for unseen, and each reading makes it a bit more sure
 of the heading. Turned all the way (`Manifold::transport`), an error stays the same in the room, and so does what is unseen.
 (Filters that are built this way are called invariant.)
