@@ -112,6 +112,9 @@ instructions for each iteration, and 709 000 for a plan with up to 10 of them. T
 For one every 25 ms, that needs a chip with
 roughly 80 to 150 MHz, at one to two cycles for each instruction. The planner keeps 2.9 KB.
 
+That was without feedback. With gains along the plan and a budget of 50 passes, which is what Surf's demo uses now, a
+plan takes about 885 000 instructions, and finding the state and planning took 1.72 million at most.
+
 It was 18 times as much at first, because `libm` computes the sine of an `f32` in `f64`, and that chip does
 that in software. Models use a sine of our own now.
 
@@ -134,6 +137,10 @@ gains along the plan (`with_feedback`) it never fell, also not if each plan came
 do two things: they hold the course between two plans, and they correct the old plan before the next one
 starts from it.
 
+The gains are computed as if the last step went on for the length of another plan. At first, they were not, so there
+was almost none at the end: nothing seemed to come after it. That went unnoticed until a solver was late, because
+the last steps are what a loop uses then.
+
 ### Estimating with it
 
 `Mhe` looks for the most likely explanation of the last few readings. All that it does not know counts in
@@ -142,8 +149,8 @@ deviation. What is older than the window becomes one estimate, as in a Kalman fi
 that go through the best explanation, and not through what it thought at first.
 
 **It does not replace the Kalman filters.** For the cart-pendulum with two encoders, `Ukf` is as good: the
-errors of both were within 15 % of each other. And it is 21 times cheaper. On an emulated Cortex-M4F, `Mhe`
-takes 164 000 instructions for a reading, with a window of 5 and about 25 passes, and `Ukf` takes 7 900. With some wrong readings, a `Ukf` with a
+errors of both were within 15 % of each other. And it is 19 times cheaper. On an emulated Cortex-M4F, `Mhe`
+takes 147 000 instructions for a reading, with a window of 5 and about 25 passes, and `Ukf` takes 7 800. With some wrong readings, a `Ukf` with a
 gate was better at the angle. `Mhe` is for limits, and for bad first guesses.
 
 **20 to 50 passes for each reading are enough** there. With a hundred times as many, the errors were the same
