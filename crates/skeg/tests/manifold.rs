@@ -1,5 +1,5 @@
-//! States that are vectors, angles, rotations and more: the laws that filters and controllers rely on, and the
-//! mean of several states.
+//! States that are vectors, angles, rotations and more: the laws that filters and controllers rely on, and
+//! the mean of several states.
 #![cfg(feature = "nalgebra")]
 
 mod common;
@@ -42,16 +42,9 @@ struct Distortion {
 }
 
 impl Distortion {
-    /// `(exp(s) - 1) / s` and its slope.
-    fn growth(s: f64) -> (f64, f64) {
-        if s.abs() < 1e-3 {
-            (
-                1.0 + s / 2.0 + s * s / 6.0 + s.powi(3) / 24.0,
-                0.5 + s / 3.0 + s * s / 8.0,
-            )
-        } else {
-            (s.exp_m1() / s, (s * s.exp() - s.exp_m1()) / (s * s))
-        }
+    /// `(exp(s) - 1) / s`
+    fn growth(s: f64) -> f64 {
+        if s == 0.0 { 1.0 } else { s.exp_m1() / s }
     }
 }
 
@@ -59,20 +52,25 @@ impl Manifold<f64, 2> for Distortion {
     fn plus(&self, step: &Vector2<f64>) -> Self {
         Self {
             factor: self.factor * step[0].exp(),
-            offset: self.offset + self.factor * step[1] * Self::growth(step[0]).0,
+            offset: self.offset + self.factor * step[1] * Self::growth(step[0]),
         }
     }
 
     fn minus(&self, from: &Self) -> Vector2<f64> {
         let s = (self.factor / from.factor).ln();
         let offset = (self.offset - from.offset) / from.factor;
-        Vector2::new(s, offset / Self::growth(s).0)
+        Vector2::new(s, offset / Self::growth(s))
     }
 
-    fn plus_jacobian(&self, step: &Vector2<f64>) -> Matrix2<f64> {
-        let (growth, slope) = Self::growth(step[0]);
-        let back = (-step[0]).exp();
-        Matrix2::new(1.0, 0.0, back * step[1] * slope, back * growth)
+    fn transport(&self, step: &Vector2<f64>) -> Matrix2<f64> {
+        // An error `(a, b)` before `step` is `((1 + a) * x + b)` for its input, so take that back out.
+        let factor = step[0].exp();
+        Matrix2::new(
+            1.0,
+            0.0,
+            step[1] * Self::growth(step[0]) / factor,
+            1.0 / factor,
+        )
     }
 }
 
@@ -123,44 +121,52 @@ fn laws<T: Real + Into<f64>, const N: usize, X: Manifold<T, N>>(
     laws_for(2000, start, longest, digits);
 }
 
-/// Compares the Jacobian with what small changes do. In `f64`, since it takes differences.
-fn jacobian<const N: usize, X: Manifold<f64, N>>(x: X, longest: f64) {
+/// First an error and then a step has to lead to the same place as first the step and then what
+/// `transport` makes of the error. In `f64`, since it takes differences.
+fn transport<const N: usize, X: Manifold<f64, N>>(x: X, longest: f64) {
     let mut rng = Rng(6);
     for i in 0..500 {
         let length = longest * [1.0, 0.5, 0.1, 0.03, 1e-3, 1e-6, 0.0][i % 7];
         let step = random(&mut rng, length);
         let there = x.plus(&step);
-        let small = 1e-5;
-        let seen = SMatrix::<f64, N, N>::from_fn(|row, column| {
-            let mut change = SVector::zeros();
-            change[column] = small;
-            let ahead = x.plus(&(step + change)).minus(&there);
-            let behind = x.plus(&(step - change)).minus(&there);
-            (ahead[row] - behind[row]) / (2.0 * small)
-        });
-        let claimed = x.plus_jacobian(&step);
+        let seen = differences(|error| x.plus(error).plus(&step).minus(&there));
+        let claimed = x.transport(&step);
         assert!((claimed - seen).norm() < 1e-8, "{step}{claimed}{seen}");
     }
+}
+
+/// How the result changes with each number of the argument, close to 0.
+fn differences<const N: usize>(
+    f: impl Fn(&SVector<f64, N>) -> SVector<f64, N>,
+) -> SMatrix<f64, N, N> {
+    let small = 1e-5;
+    let mut slopes = SMatrix::<f64, N, N>::zeros();
+    for i in 0..N {
+        let mut change = SVector::<f64, N>::zeros();
+        change[i] = small;
+        slopes.set_column(i, &((f(&change) - f(&-change)) / (2.0 * small)));
+    }
+    slopes
 }
 
 #[test]
 fn a_vector_keeps_the_laws() {
     laws::<f64, 3, _>(Vector3::new(1.0, 2.0, 3.0), 10.0, 1e-9);
     laws::<f32, 2, _>(Vector2::new(1.0, 2.0), 1.0, 1e-3);
-    jacobian(Vector2::new(1.0, 2.0), 10.0);
+    transport(Vector2::new(1.0, 2.0), 10.0);
 }
 
 #[test]
 fn an_angle_keeps_the_laws() {
     laws::<f64, 1, _>(Angle(6.0), 0.999 * PI, 1e-12);
-    jacobian(Angle(6.0), 0.99 * PI);
+    transport(Angle(6.0), 0.99 * PI);
 }
 
 #[test]
 fn a_rotation_keeps_the_laws_up_to_half_a_turn() {
-    laws::<f64, 3, _>(Rotation::identity(), 0.999 * PI, 1e-12);
-    laws::<f32, 3, _>(Rotation::<f32>::identity(), 0.999 * PI, 1e-4);
-    jacobian(Rotation::exp(&Vector3::new(1.0, 2.0, 3.0)), 0.99 * PI);
+    laws::<f64, 3, _>(Rotation::exp(&Vector3::zeros()), 0.999 * PI, 1e-12);
+    laws::<f32, 3, _>(Rotation::<f32>::exp(&Vector3::zeros()), 0.999 * PI, 1e-4);
+    transport(Rotation::exp(&Vector3::new(1.0, 2.0, 3.0)), 0.99 * PI);
 }
 
 #[test]
@@ -171,18 +177,18 @@ fn a_distortion_keeps_the_laws() {
     };
     // Not for long, or the factor would become so large or small that there are no digits left.
     laws_for(30, start, 1.0, 1e-12);
-    jacobian(start, 1.0);
+    transport(start, 1.0);
 }
 
 #[test]
 fn a_pair_keeps_the_laws() {
-    let pair = Pair::<_, 3, _, 2>(Rotation::identity(), Vector2::new(1.0, 2.0));
+    let pair = Pair::<_, 3, _, 2>(Rotation::exp(&Vector3::zeros()), Vector2::new(1.0, 2.0));
     laws::<f64, 5, _>(pair, 0.999 * PI, 1e-12);
-    jacobian::<5, _>(pair, 0.99 * PI);
+    transport::<5, _>(pair, 0.99 * PI);
     // Pairs can be nested.
     let nested = Pair::<_, 1, _, 5>(Angle(3.0), pair);
     laws::<f64, 6, _>(nested, 0.999 * PI, 1e-12);
-    jacobian::<6, _>(nested, 0.99 * PI);
+    transport::<6, _>(nested, 0.99 * PI);
 }
 
 #[test]
@@ -211,6 +217,10 @@ fn the_rotation_is_one() {
         let direction = random(&mut rng, 1.0);
         let seen = Rotation::exp(&step).seen(&direction);
         assert!((seen - matrix.transpose() * direction).norm() < 1e-13);
+
+        let there = Rotation::exp(&step);
+        let slopes = differences(|change| Rotation::exp(&(step + change)).minus(&there));
+        assert!((rotation::right_jacobian(&step) - slopes).norm() < 1e-8);
     }
 }
 
@@ -229,7 +239,7 @@ fn the_step_is_the_short_way() {
 
 #[test]
 fn nonsense_shows_in_the_step() {
-    let good = Rotation::<f64>::identity();
+    let good = Rotation::<f64>::exp(&Vector3::zeros());
     for bad in [f64::NAN, f64::INFINITY] {
         let bad = good.plus(&Vector3::new(0.0, bad, 0.0));
         assert!(!all_finite(&bad.minus(&good)));
@@ -240,8 +250,8 @@ fn nonsense_shows_in_the_step() {
     }
 }
 
-/// The mean of states is where the steps to all of them cancel out. This holds for the unscented filter if its
-/// covariance is the average of the squares of these steps.
+/// The mean of states is where the steps to all of them cancel out. This holds for the unscented filter if
+/// its covariance is the average of the squares of these steps.
 fn is_in_the_middle<const N: usize, X: Manifold<f64, N>>(
     start: X,
     sigma: f64,
@@ -251,8 +261,8 @@ fn is_in_the_middle<const N: usize, X: Manifold<f64, N>>(
     ukf.predict(motion, &SMatrix::zeros()).unwrap();
     let Estimate { mean, covariance } = ukf.estimate();
 
-    // For up to three numbers, the points are at `sqrt(3)` sigmas with a weight of 1/6 each, and the one in the
-    // middle has the rest.
+    // For up to three numbers, the points are at `sqrt(3)` sigmas with a weight of 1/6 each, and the one in
+    // the middle has the rest.
     let mut points = vec![(1.0 - N as f64 / 3.0, motion(&start))];
     for i in 0..N {
         for side in [-1.0, 1.0] {
@@ -274,15 +284,19 @@ fn is_in_the_middle<const N: usize, X: Manifold<f64, N>>(
 #[test]
 fn the_unscented_filter_finds_the_mean_of_states() {
     // Both bend strongly, so that the point in the middle does not end up in the middle.
-    is_in_the_middle(Rotation::identity(), 0.5, |x: &Rotation<f64>| {
-        let step = x.log();
-        let square = step.component_mul(&step);
-        x.plus(&Vector3::new(
-            1.0 + square[1],
-            square[2],
-            step[0] - square[0],
-        ))
-    });
+    is_in_the_middle(
+        Rotation::exp(&Vector3::zeros()),
+        0.5,
+        |x: &Rotation<f64>| {
+            let step = x.log();
+            let square = step.component_mul(&step);
+            x.plus(&Vector3::new(
+                1.0 + square[1],
+                square[2],
+                step[0] - square[0],
+            ))
+        },
+    );
     let start = Distortion {
         factor: 1.0,
         offset: 0.0,

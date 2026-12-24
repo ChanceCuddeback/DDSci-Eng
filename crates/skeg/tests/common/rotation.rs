@@ -14,10 +14,6 @@ use skeg::{
 pub struct Rotation<T: Real>(Quaternion<T>);
 
 impl<T: Real + Float> Rotation<T> {
-    pub fn identity() -> Self {
-        Self(Quaternion::identity())
-    }
-
     /// The rotation about the axis `step`, by its length. (The exponential.)
     pub fn exp(step: &Vector3<T>) -> Self {
         let angle = step.norm();
@@ -108,7 +104,11 @@ impl<T: Real + Float> Manifold<T, 3> for Rotation<T> {
         from.inverse().after(self).log()
     }
 
-    fn plus_jacobian(&self, step: &Vector3<T>) -> Matrix3<T> {
-        right_jacobian(step)
+    fn transport(&self, step: &Vector3<T>) -> Matrix3<T> {
+        // What is fixed in the room turns back, as seen from the body.
+        let turned = Self::exp(step);
+        Matrix3::from_columns(
+            &[Vector3::x(), Vector3::y(), Vector3::z()].map(|axis| turned.seen(&axis)),
+        )
     }
 }

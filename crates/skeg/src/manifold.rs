@@ -45,17 +45,17 @@
 //! motion or a sensor `f` and a small step `e`, its Jacobian `F` says that
 //!
 //! - `f(x.plus(e))` is about `f(x).plus(F * e)` for a motion, whose result is a state, and
-//! - `f(x.plus(e))` is about `f(x) + H * e` for a sensor, whose result is a vector.
+//! - `f(x.plus(e))` is about `f(x) + F * e` for a sensor, whose result is a vector.
 //!
-//! What the elements of a step mean is up to the type. For an orientation that turns what a sensor sees into the
-//! room, it matters whether a step is about the axes of the sensor or those of the room. Models have to
-//! follow the type.
+//! What the elements of a step mean is up to the type. For an orientation that turns what a sensor sees
+//! into the room, it matters whether a step is about the axes of the sensor or those of the room. Models
+//! have to follow the type. [`kalman`](crate::kalman) and [`ukf`](crate::ukf) say what else they need.
 //!
 //! # What does not work
 //!
-//! **Large uncertainties.** An orientation that is uncertain by more than about 1 rad cannot be told from one that is
-//! turned the other way. No filter in here can handle that, because they all have only one guess. Start
-//! with a rough measurement instead.
+//! **Large uncertainties.** An orientation that is uncertain by more than about 1 rad cannot be told from
+//! one that is turned the other way. No filter in here can handle that, because they all have only one
+//! guess. Start with a rough measurement instead.
 
 use nalgebra::{SMatrix, SVector};
 
@@ -69,8 +69,8 @@ use crate::real::Real;
 /// - `x.plus(0)` is `x`.
 /// - `x.plus(y.minus(x))` is `y`.
 /// - `x.plus(step).minus(x)` is `step`.
-/// - If there is a NaN or an infinity in one of two states, there is one in the step between them. This is how nonsense gets
-///   noticed.
+/// - If there is a NaN or an infinity in one of two states, there is one in the step between them. This is
+///   how nonsense gets noticed.
 ///
 /// (Papers write ⊞ and ⊟ for the first two methods, "boxplus" and "boxminus". For a Lie group, they are the
 /// product with an exponential, and the logarithm of a quotient. See Solà et al., "A micro Lie theory for
@@ -79,6 +79,12 @@ use crate::real::Real;
 #[doc(alias = "boxminus")]
 #[doc(alias = "lie")]
 pub trait Manifold<T: Real, const N: usize>: Copy {
+    /// Whether steps simply add up, as for a vector. This only saves work, so leave it out if in doubt.
+    ///
+    /// If it is `true`, two steps after another must be the same as their sum, and
+    /// [`transport`](Self::transport) is not used.
+    const FLAT: bool = false;
+
     /// Where a step leads to from here.
     #[must_use]
     fn plus(&self, step: &SVector<T, N>) -> Self;
@@ -87,22 +93,36 @@ pub trait Manifold<T: Real, const N: usize>: Copy {
     #[must_use]
     fn minus(&self, from: &Self) -> SVector<T, N>;
 
-    /// How the result of [`plus`](Self::plus) responds to a small change of the step.
+    /// How a small error of this state is seen from `self.plus(step)`.
     ///
-    /// With this matrix `J`, `x.plus(step + change)` is about `x.plus(step).plus(J * change)`. Leave it out if
-    /// it makes no difference whether you take two steps after another or their sum, as for vectors
-    /// and for turns about one axis. It is the identity then.
+    /// An error stays the same in the room when the state moves, such as "1° too far about the vertical".
+    /// But if steps are about the axes of a body, the vertical is another axis of the body then. With this
+    /// matrix `M`, `x.plus(error).plus(step)` is about `x.plus(step).plus(M * error)`.
     ///
-    /// A Kalman filter needs it after a correction, because its uncertainty is about steps from the state, and the state
-    /// has just moved. (Error-state filters call that the reset. For rotations that are multiplied from the right,
-    /// this is the right Jacobian.)
+    /// So for an orientation it is the inverse of the turn `step`, and for a pose the inverse adjoint of
+    /// the step. Leave it out for vectors, for turns about one axis, and if steps are about the axes of the
+    /// room. It is the identity then.
+    ///
+    /// A Kalman filter needs it after each correction, to see its uncertainty from the new state.
+    /// (Error-state filters call that the reset.) **Do not use the derivative of [`plus`](Self::plus)
+    /// here,** which is the right Jacobian for an orientation. It turns only about half as far. What no
+    /// sensor sees, such as the heading if all they see is what is up, then slowly mixes with what they do
+    /// see, and the filter becomes sure of something that it cannot know.
+    ///
+    /// This assumes that what no sensor sees is fixed in the room. If it is fixed in the body, such as how
+    /// far it is turned about its own mast when only the direction of the mast is seen, use the identity
+    /// instead.
+    #[doc(alias = "adjoint")]
+    #[doc(alias = "reset")]
     #[must_use]
-    fn plus_jacobian(&self, _step: &SVector<T, N>) -> SMatrix<T, N, N> {
+    fn transport(&self, _step: &SVector<T, N>) -> SMatrix<T, N, N> {
         SMatrix::identity()
     }
 }
 
 impl<T: Real, const N: usize> Manifold<T, N> for SVector<T, N> {
+    const FLAT: bool = true;
+
     fn plus(&self, step: &Self) -> Self {
         self + step
     }
@@ -114,8 +134,8 @@ impl<T: Real, const N: usize> Manifold<T, N> for SVector<T, N> {
 
 /// Two states as one, such as an orientation and a vector.
 ///
-/// `NA` and `NB` are the sizes of their steps. A step of the pair has the numbers of the first one and then those
-/// of the second one.
+/// `NA` and `NB` are the sizes of their steps. A step of the pair has the numbers of the first one and then
+/// those of the second one.
 ///
 /// ```
 /// use skeg::{manifold::{Manifold, Pair}, nalgebra::{Vector1, Vector2, Vector3}};
@@ -129,7 +149,8 @@ impl<T: Real, const N: usize> Manifold<T, N> for SVector<T, N> {
 /// assert_eq!(end.1, Vector1::new(3.3));
 /// ```
 ///
-/// It is a [`Manifold`] for `N = NA + NB`. Any other `N` does not compile. (Rust cannot work out the sum by itself yet.)
+/// It is a [`Manifold`] for `N = NA + NB`. Any other `N` does not compile. (Rust cannot work out the sum by
+/// itself yet.)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -147,6 +168,8 @@ where
     A: Manifold<T, NA>,
     B: Manifold<T, NB>,
 {
+    const FLAT: bool = A::FLAT && B::FLAT;
+
     fn plus(&self, step: &SVector<T, N>) -> Self {
         let (a, b) = split(step);
         Self(self.0.plus(&a), self.1.plus(&b))
@@ -162,16 +185,16 @@ where
         step
     }
 
-    fn plus_jacobian(&self, step: &SVector<T, N>) -> SMatrix<T, N, N> {
+    fn transport(&self, step: &SVector<T, N>) -> SMatrix<T, N, N> {
         let (a, b) = split(step);
-        let mut jacobian = SMatrix::<T, N, N>::zeros();
-        jacobian
+        let mut matrix = SMatrix::<T, N, N>::zeros();
+        matrix
             .fixed_view_mut::<NA, NA>(0, 0)
-            .copy_from(&self.0.plus_jacobian(&a));
-        jacobian
+            .copy_from(&self.0.transport(&a));
+        matrix
             .fixed_view_mut::<NB, NB>(NA, NA)
-            .copy_from(&self.1.plus_jacobian(&b));
-        jacobian
+            .copy_from(&self.1.transport(&b));
+        matrix
     }
 }
 

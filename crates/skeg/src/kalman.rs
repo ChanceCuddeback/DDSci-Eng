@@ -71,9 +71,9 @@
 //! # Orientations
 //!
 //! The state is a vector unless you say something else. An orientation is not one, but it can be a state as
-//! well, on its own or together with a vector: implement [`Manifold`] for it. The covariance is then about the
-//! [steps](Manifold::minus) that lead from the estimate to the true state. (This is known as an error-state or
-//! multiplicative Kalman filter.)
+//! well, on its own or together with a vector: implement [`Manifold`] for it. The covariance is then about
+//! the [steps](Manifold::minus) that lead from the estimate to the true state. (This is known as an
+//! error-state or multiplicative Kalman filter.)
 //!
 //! Such models are never linear, so write a [`Motion`] and a [`SensorModel`] of your own.
 
@@ -158,8 +158,8 @@ pub struct Step<T, const N: usize, X = SVector<T, N>> {
     pub state: X,
     /// How the new state responds to small changes in the old one (the Jacobian).
     ///
-    /// If the state is not a vector: a small step `e` from the old state becomes the step `transition * e` from the
-    /// new one.
+    /// If the state is not a vector: a small step `e` from the old state becomes the step `transition * e`
+    /// from the new one.
     pub transition: SMatrix<T, N, N>,
     /// Covariance of the randomness that entered during the step. It is about steps from the new state.
     pub noise: SMatrix<T, N, N>,
@@ -553,12 +553,12 @@ impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
             gain.row_mut(row).fill(T::zero());
         }
         let mut kept = SMatrix::<T, N, N>::identity() - gain * jacobian;
-        // Errors are steps from the mean. It moves now, so the steps change as well.
         let step = gain * residual;
-        let moved = mean.plus_jacobian(&step);
-        if moved != SMatrix::<T, N, N>::identity() {
-            gain = moved * gain;
-            kept = moved * kept;
+        if !X::FLAT {
+            // Errors are steps from the mean, which moves now. So they have to be seen from there.
+            let seen = mean.transport(&step);
+            gain = seen * gain;
+            kept = seen * kept;
         }
         // The Joseph form. It costs more than the textbook one, but it is far less
         // sensitive to rounding, which matters with `f32`. It also holds for any gain.
@@ -731,8 +731,10 @@ where
 #[cfg_attr(
     feature = "serde",
     serde(bound(
-        serialize = "T: nalgebra::Scalar + serde::Serialize, S: serde::Serialize, X: serde::Serialize",
-        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, S: serde::Deserialize<'de>, X: serde::Deserialize<'de>"
+        serialize = "T: nalgebra::Scalar + serde::Serialize, \
+            S: serde::Serialize, X: serde::Serialize",
+        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, \
+            S: serde::Deserialize<'de>, X: serde::Deserialize<'de>"
     ))
 )]
 pub struct KalmanState<T, const N: usize, S, X = SVector<T, N>> {
@@ -744,8 +746,8 @@ pub struct KalmanState<T, const N: usize, S, X = SVector<T, N>> {
 ///
 /// Readings must come in the order in which they were taken.
 ///
-/// `P` is the [`Motion`], `S` the [sensors](SensorModel), and `X` the [state](Manifold), a vector of `N` numbers
-/// unless you say something else.
+/// `P` is the [`Motion`], `S` the [sensors](SensorModel), and `X` the [state](Manifold), a vector of `N`
+/// numbers unless you say something else.
 #[derive(Clone, Copy, Debug)]
 pub struct Kalman<T, const N: usize, P, S: SensorModel<T, N, X>, X = SVector<T, N>> {
     motion: P,
@@ -857,11 +859,12 @@ where
             };
         }
         let step = self.motion.step(&estimate.mean, error);
-        // For an orientation this also counts that the axes turn, which only makes it a bit more careful.
-        let change = step.transition - SMatrix::identity();
+        let shift = step.state.minus(&estimate.mean);
+        // How an error grows. That it is seen from another state is no change.
+        let change = step.transition - estimate.mean.transport(&shift);
         let unforeseen = change * estimate.covariance * change.transpose() * share::<T>();
         Slip {
-            shift: step.state.minus(&estimate.mean),
+            shift,
             // Randomness builds up over half the error on average.
             spread: unforeseen + step.noise * real::<T>(0.5),
         }

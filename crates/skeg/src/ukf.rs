@@ -24,8 +24,8 @@
 //!
 //! The state can also be something else than a vector, such as an orientation. See
 //! [`manifold`](crate::manifold). The covariance is then about steps from the estimate. The filter tries
-//! points up to `sqrt(N)` standard deviations away, at least `sqrt(3)`, and for an orientation, these have to be
-//! less than half a turn.
+//! points up to `sqrt(N)` standard deviations away, at least `sqrt(3)`, and for an orientation, these have
+//! to be less than half a turn.
 
 use nalgebra::{SMatrix, SVector};
 
@@ -122,8 +122,10 @@ impl<T: Real, const N: usize, X: Manifold<T, N>> Ukf<T, N, X> {
     /// short way round: 10° from 5° to 355°, and not 350°.
     ///
     /// For a sensor that measures a whole orientation, use [`update`](Self::update) with
-    /// [steps](Manifold::minus) from a copy of the present mean instead:
-    /// `ukf.update(&reading.minus(&mean), |x| x.minus(&mean), &noise)`.
+    /// [steps](Manifold::minus) from a copy of the present mean instead: `ukf.update(&reading.minus(&mean),
+    /// |x| x.minus(&mean), &noise)`. The noise is then about steps from the mean. If yours is about steps
+    /// from the reading, put `reading.transport(&mean.minus(&reading))` on its left side, and the
+    /// transposed one on its right.
     ///
     /// # Errors
     ///
@@ -256,12 +258,11 @@ impl<T: Real, const N: usize, X: Manifold<T, N>> Seen<'_, T, N, N, X> {
     /// The mean, for a model whose results are states. From now on, all steps start there.
     fn settle(&mut self, center: &X) -> X {
         let mut mean = center.plus(&self.shift);
-        if center.plus_jacobian(&self.shift) == SMatrix::<T, N, N>::identity() {
-            // One step after another is the same as their sum, so nothing is left to do.
+        if X::FLAT {
             return mean;
         }
-        // The average of steps from one state is only close to the mean. Seen from there, it is much closer.
-        // What is left is below a thousandth of a standard deviation, even if that is 0.5 rad.
+        // The average of steps from one state is only close to the mean. Seen from there, it is much
+        // closer. What is left is below a thousandth of a standard deviation, even if that is 0.5 rad.
         let results = self
             .sides
             .map(|pair| pair.map(|side| center.plus(&(side + self.shift))));

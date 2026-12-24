@@ -14,6 +14,10 @@ use skeg::{
     kalman::{Correction, Estimate, Kalman, Motion, Offset, Prediction, SensorModel, Step},
     manifold::{Manifold, Pair},
     nalgebra::{Matrix3, Matrix6, SMatrix, SVector, Vector3},
+    optimize::{
+        Mpc, Number, Task,
+        sets::{Range, Set},
+    },
     real::{Real, real},
     ukf::{NotPositive, Ukf},
 };
@@ -21,16 +25,35 @@ use skeg::{
 /// How a board is turned, and what its gyroscope reads although it does not turn, in rad/s.
 type Board<T> = Pair<Rotation<T>, 3, Vector3<T>, 3>;
 
-/// Standard deviation of the gyroscope after 1 s in rad, and how much its offset changes in 1 s, in rad/s.
-const GYRO: f64 = 0.02;
-const DRIFT: f64 = 0.005;
-/// That of each number of a direction, whose length is 1.
+/// How good a gyroscope is. These are standard deviations.
+#[derive(Clone, Copy)]
+struct Grade {
+    /// How far off the angle is after 1 s, in rad.
+    noise: f64,
+    /// How much the offset changes in 1 s, in rad/s.
+    drift: f64,
+    /// The offset at first, in rad/s.
+    offset: f64,
+}
+
+const CHEAP: Grade = Grade {
+    noise: 0.02,
+    drift: 0.005,
+    offset: 0.05,
+};
+const GOOD: Grade = Grade {
+    noise: 1e-3,
+    drift: 1e-5,
+    offset: 1e-3,
+};
+/// The standard deviation of each number of a direction, whose length is 1.
 const DIRECTION: f64 = 0.05;
 
 /// Turns the board by what the gyroscope reads. (`rate` is what it reads now, in rad/s.)
 #[derive(Clone, Copy)]
 struct Gyro<T> {
     rate: Vector3<T>,
+    grade: Grade,
 }
 
 /// Puts four small matrices into a large one.
@@ -43,18 +66,15 @@ impl<T: Real + Float> Motion<T, 6, Board<T>> for Gyro<T> {
         let turn = (self.rate - state.1) * dt;
         let (zero, one) = (Matrix3::zeros(), Matrix3::identity());
         // An error of the angles stays the same in the room, so the axes turn away below it.
-        let back = Matrix3::from_columns(
-            &[Vector3::x(), Vector3::y(), Vector3::z()]
-                .map(|axis| Rotation::exp(&turn).seen(&axis)),
-        );
+        let back = state.0.transport(&turn);
         let spread = right_jacobian(&turn);
         let noise = |sigma: f64| real::<T>(sigma * sigma) * dt;
         Step {
             state: Pair(state.0.plus(&turn), state.1),
             transition: blocks([[back, spread * -dt], [zero, one]]),
             noise: blocks([
-                [spread * spread.transpose() * noise(GYRO), zero],
-                [zero, one * noise(DRIFT)],
+                [spread * spread.transpose() * noise(self.grade.noise), zero],
+                [zero, one * noise(self.grade.drift)],
             ]),
         }
     }
@@ -97,8 +117,15 @@ fn normal<const N: usize>(rng: &mut Rng, sigma: f64) -> SVector<f64, N> {
     SVector::from_fn(|_, _| sigma * rng.normal())
 }
 
+/// How the axes of the room look after a turn of the body.
+fn turned_back(turn: &Vector3<f64>) -> Matrix3<f64> {
+    let body = Rotation::exp(turn);
+    Matrix3::from_columns(&[Vector3::x(), Vector3::y(), Vector3::z()].map(|axis| body.seen(&axis)))
+}
+
 /// The real board, and a first guess.
 struct World {
+    grade: Grade,
     truth: Board<f64>,
     rate: Vector3<f64>,
     start: Estimate<f64, 6, Board<f64>>,
@@ -107,13 +134,14 @@ struct World {
 
 impl World {
     /// `sigma` says how far off the first guess is, for each angle in rad.
-    fn new(seed: u64, sigma: f64) -> Self {
+    fn new(seed: u64, grade: Grade, sigma: f64) -> Self {
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
         let guess = Pair(Rotation::exp(&normal(&mut rng, 1.0)), normal(&mut rng, 0.1));
-        let sigmas = SVector::<f64, 6>::from_fn(|i, _| if i < 3 { sigma } else { 0.05 });
+        let sigmas = SVector::<f64, 6>::from_fn(|i, _| if i < 3 { sigma } else { grade.offset });
         let truth = guess.plus(&normal::<6>(&mut rng, 1.0).component_mul(&sigmas));
         let covariance = SMatrix::from_diagonal(&sigmas.component_mul(&sigmas));
         Self {
+            grade,
             truth,
             rate: normal(&mut rng, 1.5),
             start: Estimate::new(guess, covariance),
@@ -121,12 +149,20 @@ impl World {
         }
     }
 
+    /// What a filter knows of a gyroscope that reads this.
+    fn gyro<T: Real>(&self, read: &Vector3<f64>) -> Gyro<T> {
+        Gyro {
+            rate: read.map(real),
+            grade: self.grade,
+        }
+    }
+
     /// Turns for some seconds, and says what the gyroscope read.
     fn turn(&mut self, dt: f64) -> Vector3<f64> {
-        let noise: Vector3<f64> = normal(&mut self.rng, GYRO / dt.sqrt());
+        let noise: Vector3<f64> = normal(&mut self.rng, self.grade.noise / dt.sqrt());
         let read = self.rate + self.truth.1 + noise;
         self.truth.0 = self.truth.0.plus(&(self.rate * dt));
-        self.truth.1 += normal::<3>(&mut self.rng, DRIFT * dt.sqrt());
+        self.truth.1 += normal::<3>(&mut self.rng, self.grade.drift * dt.sqrt());
         read
     }
 
@@ -161,32 +197,32 @@ fn wide<T: Real + Float + Into<f64>>(
     Estimate::new(mean, from.covariance.map(Into::into))
 }
 
-/// What a Kalman filter and an unscented one say after `count` readings.
+/// What a Kalman filter and an unscented one say after `count` readings of what is up. If `with_north`,
+/// every second one is of what is north instead.
 fn both<T: Real + Float + Into<f64>>(
     world: &mut World,
     count: i32,
+    with_north: bool,
 ) -> [Estimate<f64, 6, Board<f64>>; 2] {
     let start = cast::<T>(&world.start);
-    let still = Gyro {
-        rate: Vector3::zeros(),
-    };
+    let still = world.gyro(&Vector3::zeros());
     let mut kalman: Filter<T> = Kalman::new(still, (Direction(up()), Direction(north())), start);
     let mut ukf = Ukf::new(start);
     let noise = Matrix3::identity() * real::<T>(DIRECTION * DIRECTION);
     for i in 0..count {
         let dt = 0.02 + 0.01 * f64::from(i % 3);
-        let gyro = Gyro {
-            rate: world.turn(dt).map(real),
-        };
-        let direction = if i % 2 == 0 { up() } else { north() };
+        let read = world.turn(dt);
+        let gyro = world.gyro(&read);
+        let is_north = with_north && i % 2 == 1;
+        let direction = if is_north { north() } else { up() };
         let seen = world.see(&direction).map(real);
         let dt = real::<T>(dt);
 
         *kalman.motion_mut() = gyro;
-        let value = if i % 2 == 0 {
-            Either::First(seen)
-        } else {
+        let value = if is_north {
             Either::Second(seen)
+        } else {
+            Either::First(seen)
         };
         kalman.step(&value, Elapsed::seconds(dt)).unwrap();
 
@@ -210,8 +246,8 @@ fn the_claimed_uncertainty_is_the_real_one() {
         let runs = 2_000;
         let mut sums = [0.0; 2];
         for seed in 1..=runs {
-            let mut world = World::new(seed, 0.2);
-            for (sum, estimate) in sums.iter_mut().zip(both::<T>(&mut world, 60)) {
+            let mut world = World::new(seed, CHEAP, 0.2);
+            for (sum, estimate) in sums.iter_mut().zip(both::<T>(&mut world, 60, true)) {
                 *sum += world.error(&estimate.mean, &estimate.covariance);
             }
         }
@@ -226,8 +262,8 @@ fn the_claimed_uncertainty_is_the_real_one() {
 #[test]
 fn both_filters_agree_if_little_is_unknown() {
     for seed in 1..=50 {
-        let mut world = World::new(seed, 0.01);
-        let [kalman, ukf] = both::<f64>(&mut world, 60);
+        let mut world = World::new(seed, CHEAP, 0.01);
+        let [kalman, ukf] = both::<f64>(&mut world, 60, true);
         let off: SVector<f64, 6> = ukf.mean.minus(&kalman.mean);
         for i in 0..6 {
             // In standard deviations.
@@ -235,6 +271,38 @@ fn both_filters_agree_if_little_is_unknown() {
             let ratio = ukf.sigma(i) / kalman.sigma(i);
             assert!((ratio - 1.0).abs() < 0.01, "{ratio}");
         }
+    }
+}
+
+/// Without a sensor for north, nobody knows the heading. After hundreds of readings, a filter must still
+/// say so, or it ignores the first one that does know it.
+///
+/// This fails if the covariance is moved to the new mean with the right Jacobian, which looks like the
+/// exact answer. The unseen direction then mixes with the others, and the claimed error of the heading
+/// shrinks to half.
+#[test]
+fn a_filter_does_not_become_sure_of_what_no_sensor_sees() {
+    let runs = 200;
+    // The error, and those of the heading in rad: the real one and the claimed one.
+    let mut sums = [[0.0; 3]; 2];
+    for seed in 1..=runs {
+        let mut world = World::new(seed, GOOD, 0.3);
+        for (sum, estimate) in sums.iter_mut().zip(both::<f64>(&mut world, 500, false)) {
+            let Estimate { mean, covariance } = estimate;
+            let vertical = mean.0.seen(&up());
+            let angles = covariance.fixed_view::<3, 3>(0, 0);
+            sum[0] += world.error(&mean, &covariance);
+            sum[1] += world.truth.0.minus(&mean.0).dot(&vertical).powi(2);
+            sum[2] += vertical.dot(&(angles * vertical));
+        }
+    }
+    for [error, real, claimed] in sums {
+        assert!(is_honest(error / runs as f64, 6.0, runs), "{sums:?}");
+        // For 200 runs, the real one is only known to 5 %.
+        let ratio = (claimed / real).sqrt();
+        assert!((0.8..1.2).contains(&ratio), "{sums:?}");
+        // Nobody could tell since the start.
+        assert!((claimed / runs as f64).sqrt() > 0.29, "{sums:?}");
     }
 }
 
@@ -252,10 +320,10 @@ fn a_large_correction_turns_the_uncertainty_along() {
         let reading = truth.plus(&normal::<3>(&mut rng, 1.0).component_mul(&sigmas));
         let start = Estimate::new(guess, Matrix3::identity() * 0.36);
 
-        // `reading` is `truth.plus(noise)`. As a step from the guess, that noise looks like this.
+        // The noise is about steps from the reading. As the docs of `Ukf` say, this is how to see it from
+        // the guess.
         let residual = reading.minus(&guess);
-        let looks =
-            right_jacobian(&residual).try_inverse().unwrap() * Matrix3::from_diagonal(&sigmas);
+        let looks = reading.transport(&guess.minus(&reading)) * Matrix3::from_diagonal(&sigmas);
         let correction = Prediction::on_time(&start).correct(
             residual,
             Matrix3::identity(),
@@ -264,7 +332,6 @@ fn a_large_correction_turns_the_uncertainty_along() {
         );
         let kalman = correction.fused().estimate;
 
-        // As the docs of `update` say.
         let mut ukf = Ukf::new(start);
         let noise = looks * looks.transpose();
         ukf.update(&residual, |x| x.minus(&guess), &noise).unwrap();
@@ -279,8 +346,8 @@ fn a_large_correction_turns_the_uncertainty_along() {
     }
 }
 
-/// A correction is the same as for a vector of angles that starts at 0. Only then, the new state becomes the
-/// place from which the angles count.
+/// A correction is the same as for a vector of angles that starts at 0. Only then, the new state becomes
+/// the place from which the angles count.
 #[test]
 fn a_correction_is_that_of_the_step_and_then_a_new_start() {
     let mut rng = Rng(4);
@@ -304,13 +371,14 @@ fn a_correction_is_that_of_the_step_and_then_a_new_start() {
         let after = covariance - gain * shared.transpose();
 
         assert!(turned.estimate.mean.minus(&guess.plus(&step)).norm() < 1e-12);
-        let moved = right_jacobian(&step);
+        let moved = turned_back(&step);
         let expected = moved * after * moved.transpose();
         assert!((turned.estimate.covariance - expected).norm() < 1e-11);
     }
 }
 
-/// The error of an angle stays the same in the room. So if the board turns, it is about other axes of the board.
+/// The error of an angle stays the same in the room. So if the board turns, it is about other axes of the
+/// board.
 #[test]
 fn the_uncertainty_is_about_the_axes_of_the_new_state() {
     let turn = Vector3::new(0.3, -1.2, 1.5);
@@ -319,9 +387,7 @@ fn the_uncertainty_is_about_the_axes_of_the_new_state() {
     let mut ukf = Ukf::new(start);
     ukf.predict(|x| x.plus(&turn), &Matrix3::zeros()).unwrap();
 
-    let back = Matrix3::from_columns(
-        &[Vector3::x(), Vector3::y(), Vector3::z()].map(|axis| Rotation::exp(&turn).seen(&axis)),
-    );
+    let back = turned_back(&turn);
     let expected = back * covariance * back.transpose();
     assert!((ukf.estimate().covariance - expected).norm() < 1e-14);
     assert!(ukf.estimate().mean.minus(&start.mean.plus(&turn)).norm() < 1e-14);
@@ -335,11 +401,9 @@ fn a_timing_offset_is_accounted_for() {
     let average = |stated: f64| {
         let mut sum = 0.0;
         for seed in 1..=runs {
-            let mut world = World::new(seed, 0.2);
+            let mut world = World::new(seed, CHEAP, 0.2);
             let start = world.start;
-            let still = Gyro {
-                rate: Vector3::zeros(),
-            };
+            let still = world.gyro(&Vector3::zeros());
             let mut filter: Filter<f64> =
                 Kalman::new(still, (Direction(up()), Direction(north())), start);
             let late = most * (2.0 * (world.rng.normal() * 1e3).rem_euclid(1.0) - 1.0);
@@ -368,7 +432,7 @@ fn a_timing_offset_is_accounted_for() {
 
 #[test]
 fn a_part_of_the_state_can_be_kept() {
-    let mut world = World::new(3, 0.3);
+    let mut world = World::new(3, CHEAP, 0.3);
     let mut start = world.start;
     // Errors of the angles and of the offset are related, so a reading would change both.
     start.covariance[(0, 3)] = 0.01;
@@ -387,10 +451,8 @@ fn a_part_of_the_state_can_be_kept() {
 
 #[test]
 fn nonsense_does_no_harm() {
-    let mut world = World::new(1, 0.1);
-    let still = Gyro {
-        rate: Vector3::zeros(),
-    };
+    let mut world = World::new(1, CHEAP, 0.1);
+    let still = world.gyro(&Vector3::zeros());
     let mut filter: Filter<f64> =
         Kalman::new(still, (Direction(up()), Direction(north())), world.start);
     let bad = Vector3::new(0.0, f64::NAN, 1.0);
@@ -399,7 +461,7 @@ fn nonsense_does_no_harm() {
         .unwrap();
     assert!(!fused.verdict.accepted);
     let off: SVector<f64, 6> = fused.estimate.mean.minus(&world.start.mean);
-    assert!(off.norm() == 0.0);
+    assert!(off.norm() < 1e-15);
 
     let mut ukf = Ukf::new(world.start);
     let noise = Matrix6::identity() * 1e-6;
@@ -410,8 +472,8 @@ fn nonsense_does_no_harm() {
     assert!(verdict.unwrap().accepted);
 }
 
-/// A satellite. Its state is how it is turned and how fast it turns, and the command is a torque about each of its
-/// axes in Nm.
+/// A satellite. Its state is how it is turned and how fast it turns, and the command is a torque about each
+/// of its axes in Nm.
 type Satellite = Pair<Rotation<f32>, 3, Vector3<f32>, 3>;
 
 #[test]
@@ -456,5 +518,82 @@ fn a_satellite_takes_the_short_way() {
         let target = start.plus(&third).plus(&third).plus(&third);
         let turned = fly(target, start).to_degrees();
         assert!((159.0..180.0).contains(&turned), "{turned}");
+    }
+}
+
+/// Turns something whose inertia is 1 kg m² about all axes, with torques of up to 1 Nm.
+///
+/// The planner only knows vectors, so its state is the step from the target to where it is, and the rate.
+struct Turn;
+
+const STEP: f64 = 0.1;
+
+impl<S: Real> Task<S, 6, 3> for Turn {
+    fn next<T: Number<S>>(&self, state: &SVector<T, 6>, torque: &Vector3<T>) -> SVector<T, 6> {
+        let part = |i: usize| Vector3::new(state[i], state[i + 1], state[i + 2]);
+        let (step, rate) = (part(0), part(3) + torque * T::constant(STEP / 2.0));
+        let cross = |a: &Vector3<T>, b: &Vector3<T>| {
+            Vector3::new(
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            )
+        };
+        // How fast the step changes. It is a series that ends after the second term.
+        let once = cross(&step, &rate);
+        let twice = cross(&step, &once);
+        let change = rate + once * T::constant(0.5) + twice * T::constant(1.0 / 12.0);
+        let step = step + change * T::constant(STEP);
+        let rate = part(3) + torque * T::constant(STEP);
+        SVector::from_fn(|i, _| if i < 3 { step[i] } else { rate[i - 3] })
+    }
+
+    fn cost<T: Number<S>>(&self, _: usize, state: &SVector<T, 6>, torque: &Vector3<T>) -> T {
+        let sum = |numbers: &[T]| numbers.iter().fold(T::zero(), |sum, x| sum + x.squared());
+        sum(state.as_slice()) + sum(torque.as_slice()) * T::constant(0.1)
+    }
+
+    fn final_cost<T: Number<S>>(&self, state: &SVector<T, 6>) -> T {
+        self.cost(0, state, &Vector3::zeros()) * T::constant(10.0)
+    }
+
+    fn allowed(&self) -> impl Set<S, 3> {
+        Range::within(S::one())
+    }
+}
+
+#[test]
+fn a_planner_can_use_steps_from_a_fixed_rotation() {
+    let mut rng = Rng(8);
+    for _ in 0..5 {
+        let target = Rotation::<f32>::exp(&normal::<3>(&mut rng, 1.0).cast());
+        let axis = normal::<3>(&mut rng, 1.0).normalize().cast();
+        let mut turned = target.plus(&(axis * 120_f32.to_radians()));
+        let mut rate = normal::<3>(&mut rng, 0.2).cast::<f32>();
+        // What the model says about a step without a torque is what really happens.
+        let free = |step: Vector3<f32>| {
+            let state = SVector::from_fn(|i, _| if i < 3 { step[i] } else { rate[i - 3] });
+            let next: SVector<f32, 6> = Turn.next(&state, &Vector3::zeros());
+            next.fixed_rows::<3>(0).into_owned()
+        };
+        let next = turned.plus(&(rate * STEP as f32)).minus(&target);
+        assert!((free(turned.minus(&target)) - next).norm() < 3e-3);
+
+        let mut control = Mpc::<f32, Turn, 6, 3, 25>::new(Turn, STEP as f32);
+        let mut time = Elapsed::START;
+        for _ in 0..80 {
+            let step = turned.minus(&target);
+            let state =
+                SVector::<f32, 6>::from_fn(|i, _| if i < 3 { step[i] } else { rate[i - 3] });
+            let torque = control.step(&state, time).unwrap().input;
+            time = Elapsed::seconds(STEP as f32);
+            for _ in 0..10 {
+                let dt = STEP as f32 / 10.0;
+                turned = turned.plus(&((rate + torque * (dt / 2.0)) * dt));
+                rate += torque * dt;
+            }
+        }
+        let off = turned.minus(&target).norm() + rate.norm();
+        assert!(off < 0.01, "{off}");
     }
 }

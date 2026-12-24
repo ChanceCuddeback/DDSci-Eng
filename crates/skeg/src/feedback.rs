@@ -34,6 +34,15 @@
 //! assert!(out.command[0] < 0.0);
 //! # Ok::<(), design::DesignError>(())
 //! ```
+//!
+//! # Orientations
+//!
+//! [`StateFeedback::towards`] works for any [`Manifold`], so it can point something at a target. Around that
+//! target, [`design::lqr`](crate::design::lqr) works as usual, with small angles as the state.
+//!
+//! An [`Lqg`] is only for vectors, because its model has to be linear. For an orientation, use a [`Kalman`]
+//! filter and a [`StateFeedback`] next to each other, and tell your motion model each command after the
+//! limit.
 
 use nalgebra::{SMatrix, SVector};
 use num_traits::float::FloatCore;
@@ -48,9 +57,9 @@ use crate::{
 /// Commands that are proportional to how far the state is from where it should be:
 /// `command = gain * (target - state)`.
 ///
-/// `N` is the size of the state and `M` the number of commands. `X` is the type of the state. It is a vector
-/// unless you say something else, such as an orientation. For any other [`Manifold`], the difference is the
-/// step from the state to the target, so it takes the short way.
+/// `N` is the size of the state and `M` the number of commands. `X` is the type of the state. It is a
+/// vector unless you say something else, such as an orientation. For any other [`Manifold`], the difference
+/// is the step from the state to the target, so it takes the short way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StateFeedback<T, const N: usize, const M: usize, X = SVector<T, N>> {
     gain: SMatrix<T, M, N>,
