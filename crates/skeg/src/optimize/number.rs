@@ -1,6 +1,6 @@
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-use nalgebra::{ComplexField, RealField, SVector};
+use nalgebra::{ComplexField, RealField, SMatrix, SVector};
 use num_traits::{NumCast, One, Zero, float::FloatCore};
 
 use crate::real::{Real, real};
@@ -414,4 +414,11 @@ pub(super) fn add<S: Real, const R: usize, const D: usize>(
     for (value, weight) in values.iter().zip(weights.iter()) {
         *sum += SVector::from(value.slopes) * *weight;
     }
+}
+
+/// The slopes as a matrix, with a row for each value.
+pub(super) fn jacobian<S: Real, const R: usize, const D: usize>(
+    values: &SVector<Slope<S, D>, R>,
+) -> SMatrix<S, R, D> {
+    SMatrix::from_fn(|row, column| values[row].slopes[column])
 }

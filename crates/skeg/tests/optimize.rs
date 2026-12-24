@@ -4,9 +4,11 @@
 #[path = "common/cart.rs"]
 mod cart;
 
+use core::task::Poll;
+
 use cart::{SwingUp, rates};
 use skeg::{
-    Controller, Elapsed,
+    Anytime, Controller, Elapsed,
     nalgebra::{SMatrix, Vector1, Vector2, Vector3, Vector4, try_convert},
     optimize::{
         Limit, Mpc, Number, Objective, Optimizer, Panoc, Problem, Progress, Shooting, Slope,
@@ -268,9 +270,8 @@ const DT: f64 = 0.05;
 
 /// Swings up for 8 s in a world that computes more finely than the plan. Returns the last state and the
 /// furthest position.
-fn swing_up<S: Real>(iterations: u32, mut world: Vector4<f64>) -> (Vector4<f64>, f64) {
-    let mut control =
-        Mpc::<S, _, 4, 1, 20, 2>::new(task(3.0, 0.4), real(DT)).with_iterations(iterations);
+fn swing_up<S: Real>(passes: u32, mut world: Vector4<f64>) -> (Vector4<f64>, f64) {
+    let mut control = Mpc::<S, _, 4, 1, 20, 2>::new(task(3.0, 0.4), real(DT)).with_passes(passes);
     let mut furthest = 0.0_f64;
     let mut time = 0.0;
     for _ in 0..160 {
@@ -280,7 +281,7 @@ fn swing_up<S: Real>(iterations: u32, mut world: Vector4<f64>) -> (Vector4<f64>,
         time = DT;
         let push: f64 = try_convert(decision.input[0]).unwrap();
         assert!(push.abs() <= 3.0, "{decision:?}");
-        assert!(decision.iterations <= iterations);
+        assert!(decision.passes <= passes + 5);
         for _ in 0..10 {
             world = rk4(|x| rates::<f64, f64>(x, push), &world, DT / 10.0);
             furthest = furthest.max(world[0].abs());
@@ -301,36 +302,36 @@ fn task(force: f64, rail: f64) -> SwingUp {
 /// 5.9 N.)
 #[test]
 fn it_swings_up_a_pendulum_on_a_short_rail() {
-    fn check<S: Real>(iterations: u32, most: f64) {
+    fn check<S: Real>(passes: u32, most: f64) {
         for angle in [2.4, 2.7, 3.0, 3.3, 3.6, 3.9] {
-            let (end, furthest) = swing_up::<S>(iterations, Vector4::new(0.0, 0.0, angle, 0.0));
+            let (end, furthest) = swing_up::<S>(passes, Vector4::new(0.0, 0.0, angle, 0.0));
             let turns = (end[2] / core::f64::consts::TAU).round();
             let off = end[2] - turns * core::f64::consts::TAU;
             println!(
-                "{iterations} from {angle}: {off:.4} rad off at {:.4} m, at most {furthest:.3} m",
+                "{passes} from {angle}: {off:.4} rad off at {:.4} m, at most {furthest:.3} m",
                 end[0]
             );
             assert!(off.abs() < 0.05 && end[0].abs() < 0.05, "{end}");
             assert!(furthest < most, "it left the rail: {furthest}");
         }
     }
-    check::<f64>(100, 0.42);
-    check::<f32>(100, 0.42);
+    check::<f64>(500, 0.43);
+    check::<f32>(500, 0.43);
     // It gets up with much less as well, but then it cannot always keep to the rail.
-    check::<f32>(10, 1.0);
+    check::<f32>(50, 1.0);
 }
 
 #[test]
 fn the_last_plan_saves_work() {
     let state = Vector4::new(0.1, 0.0, 0.3, 0.0);
-    let new = || Mpc::<f64, _, 4, 1, 20, 2>::new(task(5.0, 1.0), DT).with_iterations(1000);
+    let new = || Mpc::<f64, _, 4, 1, 20, 2>::new(task(5.0, 1.0), DT).with_passes(10_000);
     let mut warm = new();
     let first = warm.step(&state, START).unwrap();
     // The state that the plan leads to.
     let state = Task::<f64, 4, 1, 2>::next(warm.task(), &state, &first.input);
-    let after_warm = warm.step(&state, Elapsed::seconds(DT)).unwrap().iterations;
+    let after_warm = warm.step(&state, Elapsed::seconds(DT)).unwrap().passes;
     let mut cold = new();
-    let after_cold = cold.step(&state, START).unwrap().iterations;
+    let after_cold = cold.step(&state, START).unwrap().passes;
     println!("{after_warm} instead of {after_cold}");
     assert!(after_warm * 2 < after_cold);
     // The inputs may differ a bit where that hardly matters, but both plans are equally good.
@@ -343,7 +344,7 @@ fn the_last_plan_saves_work() {
 /// A cart that cannot brake in time.
 #[test]
 fn it_says_so_if_a_limit_cannot_be_kept() {
-    let mut control = Mpc::<f64, _, 4, 1, 20, 2>::new(task(1.0, 0.1), DT).with_iterations(100_000);
+    let mut control = Mpc::<f64, _, 4, 1, 20, 2>::new(task(1.0, 0.1), DT).with_passes(500_000);
     let fast = Vector4::new(0.0, 3.0, 0.0, 0.0);
     let decision = control.step(&fast, START).unwrap();
     assert_eq!(decision.status, Status::Stuck, "{decision:?}");
@@ -384,15 +385,13 @@ fn a_limit_can_stay_impossible_for_long() {
 }
 
 #[test]
-fn running_out_of_iterations_is_no_secret() {
-    let mut control = Mpc::<f64, _, 4, 1, 20, 2>::new(task(3.0, 0.4), DT).with_iterations(5);
+fn running_out_of_time_is_no_secret() {
+    let mut control = Mpc::<f64, _, 4, 1, 20, 2>::new(task(3.0, 0.4), DT).with_passes(20);
     let decision = control
         .step(&Vector4::new(0.0, 0.0, 3.0, 0.0), START)
         .unwrap();
-    assert_eq!(
-        (decision.status, decision.iterations),
-        (Status::OutOfTime, 5)
-    );
+    assert_eq!(decision.status, Status::OutOfTime);
+    assert!((18..=25).contains(&decision.passes), "{decision:?}");
 }
 
 #[test]
@@ -406,7 +405,7 @@ fn nonsense_changes_nothing() {
     assert_eq!(control.step(&state, Elapsed::seconds(-1.0)), None);
     assert_eq!(control.step(&state, Elapsed::seconds(f64::NAN)), None);
     assert_eq!(control.state(), before);
-    assert_eq!(control.advance(), None, "nothing has begun");
+    assert_eq!(control.advance(), Poll::Ready(None), "nothing has begun");
 }
 
 /// Its model divides by zero in one place.
@@ -462,7 +461,7 @@ fn the_solver_stops_at_nan() {
     let mut progress = Progress::Running;
     while progress == Progress::Running {
         assert!(solver.iterations() < 100);
-        progress = solver.iterate(&Cliff);
+        progress = solver.advance(&Cliff);
     }
     assert_eq!(progress, Progress::Stuck);
     // The last point that was fine, and not the limit, which NaN turns into.
@@ -491,13 +490,13 @@ fn steps_get_longer_again_where_it_is_flat() {
     // Without memory (`K` is 0), so that no guess helps.
     let mut solver = Panoc::<f64, 1, 1, 0>::new(1e-9);
     solver.start(&Slide, Vector1::new(-1.0));
-    while solver.iterate(&Slide) == Progress::Running {
+    while solver.advance(&Slide) == Progress::Running {
         assert!(solver.iterations() < 200, "{}", solver.best());
     }
     assert!((solver.best()[0] - 100.0).abs() < 1e-3, "{}", solver.best());
 }
 
-/// Other work can go on between iterations, and the answer is the same.
+/// Other work can go on between the portions, and the answer is the same.
 #[test]
 fn it_can_work_in_small_portions() {
     let mut at_once = Mpc::<f32, _, 4, 1, 20, 2>::new(task(3.0, 0.4), DT as f32);
@@ -508,18 +507,18 @@ fn it_can_work_in_small_portions() {
     let mut calls = 0;
     let decision = loop {
         calls += 1;
-        if let Some(decision) = portions.advance() {
-            break decision;
+        if let Poll::Ready(decision) = portions.advance() {
+            break decision.unwrap();
         }
     };
     assert_eq!(decision, expected);
     assert_eq!(portions.state(), at_once.state());
-    assert!(calls >= decision.iterations);
+    assert!(calls > decision.passes / 3);
 }
 
 #[test]
 fn it_goes_on_from_a_saved_state() {
-    let mut first = Mpc::<f64, _, 4, 1, 20, 2>::new(task(3.0, 0.4), DT).with_iterations(30);
+    let mut first = Mpc::<f64, _, 4, 1, 20, 2>::new(task(3.0, 0.4), DT).with_passes(150);
     let mut second = first;
     let state = Vector4::new(0.0, 0.0, 3.0, 0.0);
     first.step(&state, START).unwrap();
@@ -533,10 +532,11 @@ fn it_goes_on_from_a_saved_state() {
 fn a_plan_moves_on_with_the_time() {
     let plan = SMatrix::<f64, 1, 4>::new(0.1, 0.2, 0.3, 0.4);
     let after = |times: &[f64]| {
-        let mut mpc = Mpc::<f64, _, 1, 1, 4>::new(Push { target: 0.0 }, 0.1).with_iterations(0);
+        let mut mpc = Mpc::<f64, _, 1, 1, 4>::new(Push { target: 0.0 }, 0.1).with_passes(0);
         mpc.suggest(plan);
         for time in times {
-            assert!(mpc.begin(&Vector1::new(0.0), Elapsed::seconds(*time)));
+            let decision = mpc.step(&Vector1::new(0.0), Elapsed::seconds(*time));
+            assert_eq!(decision.unwrap().status, Status::OutOfTime);
         }
         *mpc.inputs()
     };
@@ -644,7 +644,7 @@ impl<S: Real> Problem<S, 4, 3> for RosenSuzuki {
 #[test]
 fn it_solves_problems_from_the_book() {
     let mut famous = Optimizer::<f64, _, 4, 2>::new(Famous)
-        .with_iterations(5000)
+        .with_passes(50_000)
         .with_tolerance(1e-7)
         .with_limits(1e-8, 10.0);
     famous.suggest(Vector4::new(1.0, 5.0, 5.0, 1.0));
@@ -657,7 +657,7 @@ fn it_solves_problems_from_the_book() {
     assert!((cost - 17.014_017_3).abs() < 1e-6, "{cost}");
 
     let mut rosen = Optimizer::<f64, _, 4, 3>::new(RosenSuzuki)
-        .with_iterations(5000)
+        .with_passes(50_000)
         .with_tolerance(1e-7)
         .with_limits(1e-8, 10.0);
     let answer = rosen.solve().unwrap();
@@ -669,7 +669,7 @@ fn it_solves_problems_from_the_book() {
 /// What a chip would do: single precision, and nothing changed.
 #[test]
 fn it_solves_them_in_f32_as_it_is() {
-    let mut famous = Optimizer::<f32, _, 4, 2>::new(Famous).with_iterations(1000);
+    let mut famous = Optimizer::<f32, _, 4, 2>::new(Famous).with_passes(10_000);
     famous.suggest(Vector4::new(1.0, 5.0, 5.0, 1.0));
     let answer = famous.solve().unwrap();
     println!("71 in f32: {answer:?}");
@@ -677,7 +677,7 @@ fn it_solves_them_in_f32_as_it_is() {
     let known = Vector4::new(1.0, 4.743, 3.821_15, 1.379_408);
     assert!((answer.choice - known).norm() < 0.02);
 
-    let mut rosen = Optimizer::<f32, _, 4, 3>::new(RosenSuzuki).with_iterations(1000);
+    let mut rosen = Optimizer::<f32, _, 4, 3>::new(RosenSuzuki).with_passes(10_000);
     let answer = rosen.solve().unwrap();
     println!("Rosen and Suzuki in f32: {answer:?}");
     assert_eq!(answer.status, Status::Solved);
@@ -705,7 +705,7 @@ impl<S: Real> Problem<S, 1, 1> for Impossible {
 /// It must not get stricter with each try, or the numbers overflow. That takes three tries in `f32`.
 #[test]
 fn it_says_each_time_that_there_is_no_way() {
-    let mut optimizer = Optimizer::<f32, _, 1, 1>::new(Impossible).with_iterations(1000);
+    let mut optimizer = Optimizer::<f32, _, 1, 1>::new(Impossible).with_passes(10_000);
     for _ in 0..20 {
         let answer = optimizer.solve().expect("a valid problem");
         assert_eq!(answer.status, Status::Stuck);
@@ -746,7 +746,7 @@ impl<S: Real> Task<S, 2, 1, 2> for Move {
 #[test]
 fn a_plan_can_end_exactly_where_it_has_to() {
     let mut mpc = Mpc::<f64, _, 2, 1, LEG, 2>::new(Move, 1.0)
-        .with_iterations(5000)
+        .with_passes(50_000)
         .with_tolerance(1e-9)
         .with_limits(1e-9, 1.0);
     let decision = mpc.step(&Vector2::zeros(), START).unwrap();

@@ -1,12 +1,15 @@
+use core::task::Poll;
+
 use nalgebra::{ComplexField, SMatrix, SVector};
+use num_traits::float::FloatCore;
 
 use super::{
     Limit, Number, Slope, Status,
-    limits::{Limited, Limits, Search},
-    number::{add, varying},
+    limits::{Limited, Limits, Outcome, Search},
+    number::{add, jacobian, varying},
 };
 use crate::{
-    Controller, Elapsed,
+    Anytime, Controller, Elapsed,
     kalman::{Estimate, Offset, Prediction},
     real::{Real, all_finite, real, symmetric},
 };
@@ -88,8 +91,8 @@ pub struct Belief<S, const N: usize> {
     pub status: Status,
     /// The most that a state in the window breaks one of the [limits](Observed::excess).
     pub excess: S,
-    /// How many iterations it took.
-    pub iterations: u32,
+    /// How many times it went through the window. A gradient is about as much work as three of them.
+    pub passes: u32,
 }
 
 /// What an [`Mhe`] remembers: its last readings, and how it explains them.
@@ -200,9 +203,8 @@ impl<S: Real, const N: usize, const U: usize, const M: usize, const H: usize, co
 /// - **It finds the best explanation close to the last one.** If two are equally good, such as a pendulum
 ///   that leans to either side, it can settle on the wrong one.
 /// - **Limits only count inside the window.** What is older is summed up without them.
-/// - **It takes a while, and that varies.** Like for an [`Mpc`](crate::optimize::Mpc), limit it
-///   [`with_iterations`](Self::with_iterations), or use [`begin`](Self::begin) and
-///   [`advance`](Self::advance) to let others have a turn.
+/// - **It takes a while, and that varies.** Limit it [`with_passes`](Self::with_passes). It is
+///   [`Anytime`], so that others can have a turn in between.
 #[derive(Clone, Copy, Debug)]
 pub struct Mhe<
     S,
@@ -259,13 +261,14 @@ where
         }
     }
 
-    /// The most iterations for one reading. It is 100 unless you change it.
+    /// How much it may compute for one reading, in passes through the window. A gradient counts as three. It
+    /// is 500 unless you change it.
     ///
-    /// 5 to 10 are often as good, because it starts from its last answer. Only the first few readings need
+    /// 20 to 50 are often as good, because it starts from its last answer. Only the first few readings need
     /// more.
     #[must_use]
-    pub const fn with_iterations(mut self, most: u32) -> Self {
-        self.search.iterations = most;
+    pub const fn with_passes(mut self, most: u32) -> Self {
+        self.search.passes = most;
         self
     }
 
@@ -343,69 +346,35 @@ where
         Estimate::new(before.unwrap_or(estimate.mean), estimate.covariance)
     }
 
-    /// Begins to explain what was seen. Then call [`advance`](Self::advance) until there is a belief.
-    ///
-    /// `false` if something in it or the time makes no sense, or if the model gives NaN or infinity.
-    /// Nothing has changed then.
-    pub fn begin(&mut self, seen: &Seen<S, U, M>, time: Elapsed<S>) -> bool {
-        self.root = None;
-        let is_valid = all_finite(&seen.input)
-            && seen.reading.as_ref().is_none_or(all_finite)
-            && time.is_valid();
-        if !is_valid {
-            return false;
-        }
-        let before = self.memory;
-        if self.memory.count == H {
-            self.forget_oldest();
-        }
-        let newest = self.memory.count;
+    /// Adds a reading to the window. There has to be room for it.
+    fn add(&mut self, seen: &Seen<S, U, M>, gap: S) {
         let memory = &mut self.memory;
+        let newest = memory.count;
         memory.inputs.set_column(newest, &seen.input);
         memory.is_read[newest] = seen.reading.is_some();
         let reading = seen.reading.unwrap_or_else(SVector::zeros);
         memory.readings.set_column(newest, &reading);
-        memory.gaps[newest] = time.since_last;
+        memory.gaps[newest] = gap;
         memory.count += 1;
-
-        if let Some(root) = self.root() {
-            let window = Window {
-                system: &self.system,
-                memory: &self.memory,
-                outliers: self.outliers,
-                root,
-            };
-            let mut limits = self.memory.limits;
-            if self.search.begin(&window, &mut limits, self.memory.unknown) {
-                self.memory.limits = limits;
-                self.root = Some(root);
-                return true;
-            }
-        }
-        self.memory = before;
-        false
     }
 
-    /// Does one more iteration. `None` if it needs more of them, or if nothing has [begun](Self::begin).
-    pub fn advance(&mut self) -> Option<Belief<S, N>> {
-        let window = Window {
-            system: &self.system,
-            memory: &self.memory,
-            outliers: self.outliers,
-            root: self.root?,
+    /// Whether the model gives numbers for the newest reading, with slopes. All before had a turn already.
+    fn makes_sense(&self) -> bool {
+        let newest = self.memory.count - 1;
+        let window = self.window(SMatrix::zeros());
+        let mut states = self.states();
+        let state = if newest == 0 {
+            states.next().map(|state| varying(&state))
+        } else {
+            let before = states.nth(newest - 1);
+            before.map(|state| window.next(newest, &varying(&state), &SVector::zeros()))
         };
-        let mut limits = self.memory.limits;
-        let outcome = self.search.advance(&window, &mut limits);
-        self.memory.limits = limits;
-        let outcome = outcome?;
-        self.memory.unknown = *self.search.best();
-        let state = self.states().last()?;
-        self.root = None;
-        Some(Belief {
-            state,
-            status: outcome.status,
-            excess: outcome.excess,
-            iterations: outcome.iterations,
+        state.is_some_and(|state| {
+            let limits = Some(&self.memory.limits);
+            let value = state.map(|x: Slope<S, N>| x.value);
+            all_finite(&jacobian(&state))
+                && FloatCore::is_finite(window.cost_of(newest, &value, limits))
+                && all_finite(&window.slopes_of(newest, &value, limits))
         })
     }
 
@@ -528,16 +497,12 @@ where
     type Output = Belief<S, N>;
     type State = MheState<S, N, U, M, H, C>;
 
+    /// `None` also if the model gives NaN or infinity for it.
     fn step(&mut self, seen: &Self::Input, time: Elapsed<S>) -> Option<Belief<S, N>> {
         if !self.begin(seen, time) {
             return None;
         }
-        loop {
-            // It ends, because it only does so many iterations.
-            if let Some(belief) = self.advance() {
-                return Some(belief);
-            }
-        }
+        self.finish()
     }
 
     fn state(&self) -> Self::State {
@@ -547,6 +512,93 @@ where
     fn restore(&mut self, state: Self::State) {
         self.root = None;
         self.memory = state;
+    }
+}
+
+/// Each portion is at most one gradient. To begin takes about as long, because it also sums up the oldest
+/// reading.
+impl<
+    S,
+    P,
+    const N: usize,
+    const U: usize,
+    const M: usize,
+    const H: usize,
+    const C: usize,
+    const K: usize,
+> Anytime for Mhe<S, P, N, U, M, H, C, K>
+where
+    S: Real,
+    P: Observed<S, N, U, M, C>,
+{
+    /// `false` also if the model gives NaN or infinity for it. If the last reading is not finished, it
+    /// keeps what it found so far.
+    fn begin(&mut self, seen: &Seen<S, U, M>, time: Elapsed<S>) -> bool {
+        let is_valid = all_finite(&seen.input)
+            && seen.reading.as_ref().is_none_or(all_finite)
+            && time.is_valid();
+        if self.root.take().is_some() {
+            self.memory.unknown = *self.search.best();
+        }
+        if !is_valid {
+            return false;
+        }
+        let before = self.memory;
+        if self.memory.count == H {
+            self.forget_oldest();
+        }
+        self.add(seen, time.since_last);
+        let Some(root) = self.root().filter(|_| self.makes_sense()) else {
+            self.memory = before;
+            return false;
+        };
+        let window = Window {
+            system: &self.system,
+            memory: &self.memory,
+            outliers: self.outliers,
+            root,
+        };
+        let mut limits = self.memory.limits;
+        self.search.begin(&window, &mut limits, self.memory.unknown);
+        self.memory.limits = limits;
+        self.root = Some(root);
+        true
+    }
+
+    fn advance(&mut self) -> Poll<Option<Belief<S, N>>> {
+        let Some(root) = self.root else {
+            return Poll::Ready(None);
+        };
+        let window = Window {
+            system: &self.system,
+            memory: &self.memory,
+            outliers: self.outliers,
+            root,
+        };
+        let mut limits = self.memory.limits;
+        let outcome = self.search.advance(&window, &mut limits);
+        self.memory.limits = limits;
+        let Poll::Ready(outcome) = outcome else {
+            return Poll::Pending;
+        };
+        self.root = None;
+        // The start was checked before, so only a model on the edge of what the numbers can hold gets here.
+        let outcome = outcome.unwrap_or_else(|start| Outcome {
+            status: Status::Stuck,
+            excess: S::zero(),
+            passes: start.passes,
+        });
+        self.memory.unknown = *self.search.best();
+        Poll::Ready(self.states().last().map(|state| Belief {
+            state,
+            status: outcome.status,
+            excess: outcome.excess,
+            passes: outcome.passes,
+        }))
+    }
+
+    fn wrap_up(&mut self) {
+        self.search.wrap_up();
     }
 }
 
@@ -724,11 +776,4 @@ where
     fn limit(&self, row: usize) -> Limit {
         self.system.limit(row)
     }
-}
-
-/// The slopes as a matrix, with a row for each value.
-fn jacobian<S: Real, const R: usize, const D: usize>(
-    values: &SVector<Slope<S, D>, R>,
-) -> SMatrix<S, R, D> {
-    SMatrix::from_fn(|row, column| values[row].slopes[column])
 }

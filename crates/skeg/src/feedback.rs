@@ -39,7 +39,7 @@ use nalgebra::{SMatrix, SVector};
 use num_traits::float::FloatCore;
 
 use crate::{
-    Controller, Elapsed,
+    Controller, Elapsed, Policy,
     kalman::{Actuated, Estimate, Fused, Kalman, SensorModel},
     real::{Real, all_finite},
 };
@@ -111,6 +111,18 @@ impl<T: Real, const N: usize, const M: usize> Controller for StateFeedback<T, N,
     fn state(&self) {}
 
     fn restore(&mut self, (): ()) {}
+}
+
+/// It never expires. As a fallback, only use it where the straight lines are good enough, such as close to
+/// the target.
+impl<T: Real, const N: usize, const M: usize> Policy for StateFeedback<T, N, M> {
+    type Scalar = T;
+    type State = SVector<T, N>;
+    type Command = SVector<T, M>;
+
+    fn command(&self, state: &SVector<T, N>, _: T) -> Option<SVector<T, M>> {
+        Self::command(self, state)
+    }
 }
 
 /// What an [`Lqg`] says after a reading.
