@@ -17,6 +17,8 @@ pub mod health;
 pub mod imu;
 #[cfg(feature = "nalgebra")]
 pub mod kalman;
+#[cfg(feature = "nalgebra")]
+pub mod optimize;
 pub mod pid;
 #[cfg(feature = "nalgebra")]
 pub mod polynomial;

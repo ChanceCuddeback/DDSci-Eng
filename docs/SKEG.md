@@ -47,8 +47,46 @@ designs over.
   still for half a second. Sums of small steps in `f32` miss that by one reading now and then, and then a
   chip and a computer would disagree.
 
+## The optimizer
+
+`skeg::optimize` finds the best plan while something runs. [OpEn](https://alphaville.github.io/optimization-engine/)
+is the example to follow. It needs a heap and `std`, so its code could not be used on a chip, but it runs
+in our tests on a computer.
+
+- **PANOC with L-BFGS, as in OpEn.** It inverts no matrices, needs little memory, and any set that has a
+  nearest point can be a limit. Interior-point methods need fewer but much more costly steps.
+- **Models are written in Rust,** and the slopes come from numbers that carry them along. OpEn generates
+  code from Python instead. That can be added later without changing the solver.
+- **Only the inputs are variables.** The states follow from a simulation. That keeps the problem small,
+  but long plans of unstable systems are hard on the numbers. For the cart-pendulum, 1 s was fine in
+  `f32`, and 1.5 s was not.
+- **Input limits always hold, others almost.** Limits on the states cost more and more until they are
+  kept (augmented Lagrangian). The answer says by how much they are broken.
+- **Steps can get longer again.** With the method from the paper they only get shorter, and in one of our
+  tests it then crawled through 20 000 iterations without getting anywhere.
+
+**How we know that it works.** `py/optimize_reference.py` solves the same problems with IPOPT, Clarabel
+and OSQP, and gets the slopes from CasADi. All 24 plans that the test makes are among those that IPOPT
+finds from 82 first guesses. 9 of them are the best one: like every solver of this kind, it finds a good
+way close to the first guess, and not always the best of all.
+
+**How many iterations?** A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
+60 random starts each:
+
+| Iterations per step | Upright after 8 s | Went over the end by more than 2 cm | Furthest |
+|---|---|---|---|
+| 10 | 60 of 60 | 27 | 0.66 m |
+| 20 | 60 of 60 | 13 | 0.68 m |
+| 50 | 60 of 60 | 0 | 0.42 m |
+| 100 | 59 of 60 | 0 | 0.41 m |
+
+The one that was late hovered around straight down for 7 s and was up after 9 s. From there, all plans of
+1 s cost about the same, so nothing tells it where to go. `suggest` helps.
+
 ## Later
 
 - A bias for each sensor as part of the filter.
-- Model predictive control, for limits that a controller has to plan around.
+- Estimation with the same solver: the best explanation of the last few readings (moving horizon
+  estimation).
+- What else OpEn has: limits that are equations, more sets, and problems with parameters from Python.
 - Measurements on a real chip.

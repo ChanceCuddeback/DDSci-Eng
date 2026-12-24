@@ -22,23 +22,30 @@
 use nalgebra::{SMatrix, SVector};
 use num_traits::float::FloatCore;
 
-use crate::real::{Real, real};
+use crate::{
+    optimize::Number,
+    real::{Real, real},
+};
 
 /// Moves `state` forward by `dt` seconds, where `rates` says how fast each element changes.
 ///
 /// (This is the classic fourth-order Runge-Kutta method.) Keep `dt` well below the time in which
 /// something happens. Half the step makes the error about 16 times smaller.
-pub fn rk4<T: Real, const N: usize>(
+///
+/// `T` is usually the same as `S`. It can also be any other [`Number`], so that a
+/// [`Task`](crate::optimize::Task) can use it.
+pub fn rk4<S: Real, T: Number<S>, const N: usize>(
     rates: impl Fn(&SVector<T, N>) -> SVector<T, N>,
     state: &SVector<T, N>,
-    dt: T,
+    dt: S,
 ) -> SVector<T, N> {
-    let (half, two) = (dt * real::<T>(0.5), real::<T>(2.0));
+    let times = |rates: SVector<T, N>, factor: S| rates.map(|rate| rate * factor);
+    let (half, two) = (dt * real::<S>(0.5), real::<S>(2.0));
     let k1 = rates(state);
-    let k2 = rates(&(state + k1 * half));
-    let k3 = rates(&(state + k2 * half));
-    let k4 = rates(&(state + k3 * dt));
-    state + (k1 + (k2 + k3) * two + k4) * (dt / real(6.0))
+    let k2 = rates(&(state + times(k1, half)));
+    let k3 = rates(&(state + times(k2, half)));
+    let k4 = rates(&(state + times(k3, dt)));
+    state + times(k1 + times(k2 + k3, two) + k4, dt / real(6.0))
 }
 
 /// The matrices `rates` and `input` of `dx/dt = rates * x + input * u`, which describe a system close to
