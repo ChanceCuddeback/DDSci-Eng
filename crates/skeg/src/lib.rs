@@ -14,6 +14,8 @@ pub mod health;
 #[cfg(feature = "nalgebra")]
 pub mod kalman;
 #[cfg(feature = "nalgebra")]
+pub mod manifold;
+#[cfg(feature = "nalgebra")]
 pub mod optimize;
 pub mod pid;
 #[cfg(feature = "nalgebra")]

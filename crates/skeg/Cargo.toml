@@ -31,9 +31,11 @@ postcard-schema = { version = "0.2.6", features = ["derive"], optional = true }
 serde = { version = "1", default-features = false, features = ["derive"], optional = true }
 thiserror.workspace = true
 
-# To compare with. It needs `std`, so it is only for tests on a computer.
 [dev-dependencies]
+# To compare with. It needs `std`, so it is only for tests on a computer.
 optimization_engine = "0.12"
+# To check what recordings look like.
+postcard = { version = "1", default-features = false }
 
 [[example]]
 name = "cart_pole"

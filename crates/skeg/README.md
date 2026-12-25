@@ -38,6 +38,7 @@ A model starts in the project that needs it. If a second one wants it as well, i
 | `feedback` | state feedback (LQR) and LQG | you have a model |
 | `kalman` | Kalman filter for several sensors at different rates, extended for nonlinear models, aware of your commands | you want to know what you cannot measure directly |
 | `ukf` | unscented Kalman filter | the model is strongly curved, or you do not want to work out its derivatives |
+| `manifold` | makes `feedback`, `kalman` and `ukf` work for orientations and other states that are not vectors | something turns in space, or an angle goes all the way round |
 | `health` | notices sensors that drift, scatter or freeze | you run a `kalman` filter |
 | `filter` | Butterworth filters | readings come at a fixed rate, and a delay is fine |
 | `optimize` | model predictive control, moving horizon estimation, and a solver (PANOC) for any smooth problem with limits | something has limits that you must plan for or that you know about, and you have computing time. It works in small portions, so that it can run next to a loop with hard deadlines |

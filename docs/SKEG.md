@@ -48,8 +48,39 @@ designs over.
   (`LowPass`, rolling windows), and for the checks that watch riders.
 - **The filter for orientation and the motion sensor code moved out.** Their math was sound, but they were about
   one kind of sensor. Now they are in Surf's `demo/motion`, until there is a library for such models.
+- **A state only has to know small steps.** `Kalman`, `Ukf` and `StateFeedback` need no more than moving a state by a
+  step and finding the step between two states. So they take any type that can do both (`Manifold`), and Skeg still has no
+  orientations of its own. Uncertainties and gains are about steps, which are vectors. See
+  [below](#moving-an-uncertainty-to-a-new-state) for the third method of the trait.
+- **Vectors pay nothing for it.** They are the default, their numbers are the same down to the last bit, and so
+  is what gets recorded. On a computer, a step takes between 4 % fewer and 1 % more instructions than before.
+- **A pair, and not a tuple.** Rust cannot add the sizes of two states yet. `Pair<A, 3, B, 3>` says them, and the compiler
+  checks the sum.
 - **Filters and controllers share one interface.** `Controller` takes a measurement and the elapsed time, and what
   comes out is a command or an estimate. So a middleware needs one adapter for all of them, and not one each.
+
+## Moving an uncertainty to a new state
+
+An uncertainty is about steps from the present state, and a correction moves that state. For an orientation, the axes
+of the body point elsewhere then, so the uncertainty has to be turned. By how much?
+
+The derivative of a step, the right Jacobian, looks like the exact answer, and is the wrong one here. It turns only about half as far as the body did. The unseen direction, such as the vertical if all that sensors see is
+what is up, then no longer matches what the filter takes for unseen, and each reading makes it a bit more sure
+of the heading. Turned all the way (`Manifold::transport`), an error stays the same in the room, and so does what is unseen.
+(Filters that are built this way are called invariant.)
+
+A gyroscope and a sensor for "up" with a noise of 0.05, for 40 s, 400 times. The heading was uncertain by 0.3 rad at first, and
+nothing says more about it. The error is the squared one compared to what the filter claims, and should be 6:
+
+| Uncertainty after a correction | Error, `Kalman` | Error, `Ukf` | Heading off by | `Kalman` claims | `Ukf` claims |
+|---|---|---|---|---|---|
+| stays as it is | 20.8 | 18.1 | 0.32 rad | 0.10 rad | 0.10 rad |
+| turned with the right Jacobian | 10.4 | 9.5 | 0.34 rad | 0.16 rad | 0.17 rad |
+| turned all the way | 5.8 | 5.8 | 0.30 rad | 0.30 rad | 0.30 rad |
+
+Two limits remain. If the first guess was uncertain by 1 rad, the error was still 26 and 16. And turning all the way is right if
+the unseen is fixed in the room. If it is fixed in the body, the uncertainty must stay as it is: with a sensor for where a
+mast on the body points and 0.6 rad at first, the error was 6.2 then, and 25 if turned. So a type decides that for all its sensors.
 
 ## The optimizer
 
@@ -159,6 +190,22 @@ gate was better at the angle. `Mhe` is for limits, and for bad first guesses.
 
 **20 to 50 passes for each reading are enough** there. With a hundred times as many, the errors were the same
 to 1 %.
+
+### Orientations in the optimizer
+
+`Mpc` and `Mhe` only know vectors. For now, the state can be the step from a fixed orientation. The docs of `optimize`
+say how, and what that costs. To do it properly:
+
+- **The state has to be a family of types.** A model is written for any `Number`, and the solver runs it once with plain
+  numbers and once with numbers that carry a slope. So `Manifold` would need a way to get from one to the
+  other, for instance an associated type.
+- **Slopes of steps.** `Mpc` asks how `next(state)` changes with each element of the state. For an orientation it would
+  have to ask for the step between `next(state.plus(e))` and `next(state)`, at `e = 0`. The formulas for exponential and logarithm
+  divide 0 by 0 right there, and a `Number` has no `if`. They have to be written so that they need none.
+- **What is remembered.** A plan keeps the state before each step, and its gains multiply how far the real one is
+  from that. That becomes `minus`. `Mhe` needs the same for what it knows about the start of its window.
+
+The solver itself would not change. What it varies are inputs and pushes, and these are vectors either way.
 
 ## Later
 
