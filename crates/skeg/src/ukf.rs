@@ -30,9 +30,10 @@
 use nalgebra::{SMatrix, SVector};
 
 use crate::{
-    kalman::{Estimate, Offset, Prediction, Verdict},
+    kalman::{Estimate, Offset, Prediction, RootEstimate, Verdict},
     manifold::Manifold,
     real::{Real, all_finite, real, symmetric},
+    root,
 };
 
 /// The covariance is not one, so there are no points around the estimate.
@@ -52,6 +53,8 @@ pub struct NotPositive;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ukf<T, const N: usize, X = SVector<T, N>> {
     estimate: Estimate<T, N, X>,
+    /// The same with its root, once there was a step.
+    known: Option<RootEstimate<T, N, X>>,
     gate: Option<T>,
 }
 
@@ -60,6 +63,7 @@ impl<T: Real, const N: usize, X: Manifold<T, N>> Ukf<T, N, X> {
     pub const fn new(start: Estimate<T, N, X>) -> Self {
         Self {
             estimate: start,
+            known: None,
             gate: None,
         }
     }
@@ -91,12 +95,12 @@ impl<T: Real, const N: usize, X: Manifold<T, N>> Ukf<T, N, X> {
         let points = self.points()?;
         let (center, mut seen) = Seen::new(&points, motion, X::minus);
         let mean = seen.settle(&center);
-        let covariance = symmetric(seen.covariance() + noise);
+        let root = seen.root(noise);
         // The step from a state to itself is 0, unless there is nonsense in it.
-        if !(all_finite(&mean.minus(&mean)) && all_finite(&covariance)) {
+        if !(all_finite(&mean.minus(&mean)) && all_finite(&root)) {
             return Err(NotPositive);
         }
-        self.estimate = Estimate::new(mean, covariance);
+        self.set(RootEstimate::from_root(mean, root));
         Ok(())
     }
 
@@ -148,25 +152,36 @@ impl<T: Real, const N: usize, X: Manifold<T, N>> Ukf<T, N, X> {
             .and_then(|half| points.root.tr_solve_lower_triangular(&half))
             .ok_or(NotPositive)?
             .transpose();
-        let straight = slope * self.estimate.covariance * slope.transpose();
-        let curve = symmetric(seen.covariance() - straight);
+        let straight = slope * points.root;
+        let curve = symmetric(seen.covariance() - straight * straight.transpose());
         if !(all_finite(&mean) && all_finite(&curve) && all_finite(&slope)) {
             return Err(NotPositive);
         }
         let residual = difference(reading, &mean);
-        let prediction = Prediction::on_time(&self.estimate).with_gate(self.gate);
+        let known = self.known();
+        let prediction = Prediction::from_root(&known).with_gate(self.gate);
         let correction = prediction.correct(residual, slope, noise + curve, &mut Offset::default());
-        let fused = *correction.fused();
-        self.estimate = fused.estimate;
-        Ok(fused.verdict)
+        self.set(correction.known());
+        Ok(correction.fused().verdict)
+    }
+
+    fn known(&self) -> RootEstimate<T, N, X> {
+        self.known
+            .unwrap_or_else(|| RootEstimate::new(self.estimate))
+    }
+
+    const fn set(&mut self, known: RootEstimate<T, N, X>) {
+        self.estimate = *known.estimate();
+        self.known = Some(known);
     }
 
     /// Points around the estimate that have its mean and its covariance.
     fn points(&self) -> Result<Points<T, N, X>, NotPositive> {
-        let root = symmetric(self.estimate.covariance)
-            .cholesky()
-            .ok_or(NotPositive)?
-            .l();
+        let root = *self.known().root();
+        // Nothing can be 0 or NaN there.
+        if !root.diagonal().iter().all(|pivot| *pivot > T::zero()) {
+            return Err(NotPositive);
+        }
         // For up to three numbers, this also gets the fourth moment of a Gaussian right. For more, the
         // weight in the middle would be negative, which can ruin the covariance.
         let n = real::<T>(N as f64);
@@ -256,6 +271,16 @@ where
 }
 
 impl<T: Real, const N: usize, X: Manifold<T, N>> Seen<'_, T, N, N, X> {
+    /// The root of the covariance, together with some `noise`.
+    fn root(&self, noise: &SMatrix<T, N, N>) -> SMatrix<T, N, N> {
+        let sqrt = nalgebra::ComplexField::sqrt;
+        let weight = sqrt(self.points.outside);
+        let side = |k: usize| SMatrix::<T, N, N>::from_fn(|row, i| self.sides[i][k][row] * weight);
+        let root = root::sum(root::root(noise), side(0));
+        let root = root::sum(root, side(1));
+        root::sum(root, self.middle * sqrt(self.points.middle))
+    }
+
     /// The mean, for a model whose results are states. From now on, all steps start there.
     fn settle(&mut self, center: &X) -> X {
         let mut mean = center.plus(&self.shift);

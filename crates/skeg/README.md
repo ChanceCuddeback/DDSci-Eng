@@ -50,7 +50,8 @@ A model starts in the project that needs it. If a second one wants it as well, i
 ## Three rules
 
 1. **Design in `f64`, run in `f32`.** Most small chips compute `f64` in software. But gains that are
-   *designed* in `f32` can be off by several percent, and in bad cases by a lot more.
+   *designed* in `f32` can be off by several percent, and in bad cases by a lot more. The filters
+   carry the square root of their covariance, so that `f32` is enough for them, too.
 2. **Design for the rate at which it runs.** A gain for continuous time can be unstable at 10 Hz.
    `design::sample` turns a model into one with steps.
 3. **Nothing here looks at a clock.** You say how much time has passed. That way, a recording gives the
