@@ -49,7 +49,7 @@ use num_traits::float::FloatCore;
 
 use crate::{
     Controller, Elapsed, Policy,
-    kalman::{Actuated, Estimate, Fused, Kalman, KalmanState, SensorModel},
+    kalman::{Actuated, Fused, Kalman, KalmanState, SensorModel},
     manifold::Manifold,
     real::{Real, all_finite},
 };
@@ -186,8 +186,7 @@ pub struct Steering<T, const N: usize, const M: usize> {
     ))
 )]
 pub struct LqgState<T, const N: usize, const M: usize, S> {
-    estimate: Estimate<T, N>,
-    shared: S,
+    filter: KalmanState<T, N, S>,
     command: SVector<T, M>,
 }
 
@@ -248,17 +247,13 @@ impl<T: Real, const N: usize, const M: usize, S: SensorModel<T, N>> Controller f
 
     fn state(&self) -> Self::State {
         LqgState {
-            estimate: *self.filter.estimate(),
-            shared: *self.filter.shared(),
+            filter: self.filter.state(),
             command: *self.filter.motion().command(),
         }
     }
 
     fn restore(&mut self, state: Self::State) {
-        self.filter.restore(KalmanState {
-            estimate: state.estimate,
-            shared: state.shared,
-        });
+        self.filter.restore(state.filter);
         self.filter.motion_mut().set_command(state.command);
     }
 }

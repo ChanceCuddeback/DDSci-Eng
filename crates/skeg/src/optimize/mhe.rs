@@ -10,8 +10,9 @@ use super::{
 };
 use crate::{
     Anytime, Controller, Elapsed,
-    kalman::{Estimate, Offset, Prediction},
-    real::{Real, all_finite, real, symmetric},
+    kalman::{Estimate, Offset, Prediction, RootEstimate},
+    real::{Real, all_finite, real},
+    root,
 };
 
 /// Something that moves and is seen by sensors, for an [`Mhe`].
@@ -114,7 +115,7 @@ pub struct MheState<
     const C: usize,
 > {
     /// What it knew about the oldest state in the window before the reading that belongs to it.
-    before: Estimate<S, N>,
+    before: RootEstimate<S, N>,
     /// How many of the following are in use, from the oldest on.
     count: usize,
     inputs: SMatrix<S, U, H>,
@@ -247,7 +248,7 @@ where
             system,
             outliers: None,
             memory: MheState {
-                before: start,
+                before: RootEstimate::new(start),
                 count: 0,
                 inputs: SMatrix::zeros(),
                 readings: SMatrix::zeros(),
@@ -343,7 +344,8 @@ where
             before = Some(state);
         }
         // The straight lines are only good enough for the uncertainty.
-        Estimate::new(before.unwrap_or(estimate.mean), estimate.covariance)
+        let Estimate { mean, covariance } = *estimate.estimate();
+        Estimate::new(before.unwrap_or(mean), covariance)
     }
 
     /// Adds a reading to the window. There has to be room for it.
@@ -389,12 +391,16 @@ where
 
     /// The root of the uncertainty about the oldest state, to count in standard deviations.
     fn root(&self) -> Option<SMatrix<S, N, N>> {
-        let covariance = symmetric(self.memory.before.covariance);
-        let largest = covariance.diagonal().max();
-        // Rounding can make it look negative in a direction in which almost all is known.
-        [0.0, 1e-7, 1e-5].into_iter().find_map(|extra| {
-            let extra = SMatrix::identity() * (largest * real(extra));
-            Some((covariance + extra).cholesky()?.l())
+        let root = *self.memory.before.root();
+        let largest = root.diagonal().max();
+        // It can be 0 in a direction in which almost all is known. But this divides by it.
+        [0.0, 3e-4, 3e-3].into_iter().find_map(|extra| {
+            let root = root::sum(
+                root,
+                SMatrix::<S, N, N>::identity() * (largest * real(extra)),
+            );
+            let is_valid = root.diagonal().iter().all(|x| *x > S::zero()) && all_finite(&root);
+            is_valid.then_some(root)
         })
     }
 
@@ -420,7 +426,7 @@ where
         memory.limits.move_on();
         memory.count = H - 1;
         // The same state as before, seen from the new summary.
-        let off = second - self.memory.before.mean;
+        let off = second - self.memory.before.estimate().mean;
         let off = self
             .root()
             .and_then(|root| root.solve_lower_triangular(&off))
@@ -432,11 +438,11 @@ where
     fn corrected(
         &self,
         k: usize,
-        estimate: &Estimate<S, N>,
+        known: &RootEstimate<S, N>,
         state: &SVector<S, N>,
-    ) -> Estimate<S, N> {
+    ) -> RootEstimate<S, N> {
         let Some(reading) = self.memory.reading(k) else {
-            return *estimate;
+            return *known;
         };
         let expected = self.system.reading(&varying(state));
         let slope = jacobian(&expected);
@@ -446,15 +452,14 @@ where
         let variance = noise.zip_map(&residual, |sigma, off| {
             sigma * sigma / Loss(self.outliers).weight(off / sigma)
         });
-        Prediction::on_time(estimate)
+        Prediction::from_root(known)
             .correct(
-                residual - slope * (estimate.mean - state),
+                residual - slope * (known.estimate().mean - state),
                 slope,
                 SMatrix::from_diagonal(&variance),
                 &mut Offset::default(),
             )
-            .fused()
-            .estimate
+            .known()
     }
 
     /// Moves on to reading `k`, with a straight line through the most likely way from one state to the
@@ -462,18 +467,16 @@ where
     fn predicted(
         &self,
         k: usize,
-        estimate: &Estimate<S, N>,
+        known: &RootEstimate<S, N>,
         [from, to]: [&SVector<S, N>; 2],
-    ) -> Estimate<S, N> {
+    ) -> RootEstimate<S, N> {
         let window = self.window(SMatrix::zeros());
         let push = self.memory.unknown.column(k).into_owned();
         let motion = jacobian(&window.next(k, &varying(from), &push.map(Into::into)));
         let spread = jacobian(&window.next(k, &from.map(Into::into), &varying(&push)));
-        let covariance =
-            motion * estimate.covariance * motion.transpose() + spread * spread.transpose();
-        Estimate::new(
-            to + motion * (estimate.mean - from) - spread * push,
-            symmetric(covariance),
+        RootEstimate::from_root(
+            to + motion * (known.estimate().mean - from) - spread * push,
+            root::sum(motion * known.root(), spread),
         )
     }
 }
@@ -651,7 +654,7 @@ where
 {
     /// The oldest state.
     fn first(&self, unknown: &SMatrix<S, N, H>) -> SVector<S, N> {
-        self.memory.before.mean + self.root * unknown.column(0)
+        self.memory.before.estimate().mean + self.root * unknown.column(0)
     }
 
     /// The state at reading `k`, from the one before.
