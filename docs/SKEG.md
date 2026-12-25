@@ -14,6 +14,9 @@ on a small chip without being written again.
 | `skeg` | runs: controllers, estimators, filters | `nalgebra`, fixed sizes, `f32`, no heap |
 | Surf | moves data: sensors, timestamps, waves, recording, shutdown | Embassy |
 
+Models of real things and code for their sensors belong into none of the three. They start in the demo, the board
+or the project that needs them. See "What belongs in here" in the README of `skeg`.
+
 `skeg` knows nothing about the other two. Surf depends on it, and `skeg-lab` does as well, to hand
 designs over.
 
@@ -43,9 +46,41 @@ designs over.
 - **Clock synchronization stays in Surf.** It estimates too, but what it estimates is the timestamps
   themselves. Nothing without a clock could use it. The same goes for smoothing by timestamp
   (`LowPass`, rolling windows), and for the checks that watch riders.
-- **Time at rest counts in whole microseconds.** The motion sensor code has to know when something has been
-  still for half a second. Sums of small steps in `f32` miss that by one reading now and then, and then a
-  chip and a computer would disagree.
+- **The filter for orientation and the motion sensor code moved out.** Their math was sound, but they were about
+  one kind of sensor. Now they are in Surf's `demo/motion`, until there is a library for such models.
+- **A state only has to know small steps.** `Kalman`, `Ukf` and `StateFeedback` need no more than moving a state by a
+  step and finding the step between two states. So they take any type that can do both (`Manifold`), and Skeg still has no
+  orientations of its own. Uncertainties and gains are about steps, which are vectors. See
+  [below](#moving-an-uncertainty-to-a-new-state) for the third method of the trait.
+- **Vectors pay nothing for it.** They are the default, their numbers are the same down to the last bit, and so
+  is what gets recorded. On a computer, a step takes between 4 % fewer and 1 % more instructions than before.
+- **A pair, and not a tuple.** Rust cannot add the sizes of two states yet. `Pair<A, 3, B, 3>` says them, and the compiler
+  checks the sum.
+- **Filters and controllers share one interface.** `Controller` takes a measurement and the elapsed time, and what
+  comes out is a command or an estimate. So a middleware needs one adapter for all of them, and not one each.
+
+## Moving an uncertainty to a new state
+
+An uncertainty is about steps from the present state, and a correction moves that state. For an orientation, the axes
+of the body point elsewhere then, so the uncertainty has to be turned. By how much?
+
+The derivative of a step, the right Jacobian, looks like the exact answer, and is the wrong one here. It turns only about half as far as the body did. The unseen direction, such as the vertical if all that sensors see is
+what is up, then no longer matches what the filter takes for unseen, and each reading makes it a bit more sure
+of the heading. Turned all the way (`Manifold::transport`), an error stays the same in the room, and so does what is unseen.
+(Filters that are built this way are called invariant.)
+
+A gyroscope and a sensor for "up" with a noise of 0.05, for 40 s, 400 times. The heading was uncertain by 0.3 rad at first, and
+nothing says more about it. The error is the squared one compared to what the filter claims, and should be 6:
+
+| Uncertainty after a correction | Error, `Kalman` | Error, `Ukf` | Heading off by | `Kalman` claims | `Ukf` claims |
+|---|---|---|---|---|---|
+| stays as it is | 20.8 | 18.1 | 0.32 rad | 0.10 rad | 0.10 rad |
+| turned with the right Jacobian | 10.4 | 9.5 | 0.34 rad | 0.16 rad | 0.17 rad |
+| turned all the way | 5.8 | 5.8 | 0.30 rad | 0.30 rad | 0.30 rad |
+
+Two limits remain. If the first guess was uncertain by 1 rad, the error was still 26 and 16. And turning all the way is right if
+the unseen is fixed in the room. If it is fixed in the body, the uncertainty must stay as it is: with a sensor for where a
+mast on the body points and 0.6 rad at first, the error was 6.2 then, and 25 if turned. So a type decides that for all its sensors.
 
 ## The optimizer
 
@@ -65,12 +100,22 @@ in our tests on a computer.
 - **Steps can get longer again.** With the method from the paper they only get shorter, and in one of our
   tests it then crawled through 20 000 iterations without getting anywhere.
 
+- **One way for all limits.** `Mpc`, `Mhe` and `Optimizer` share it. A number has to be not above 0, or
+  exactly 0. Simple shapes are [sets](../crates/skeg/src/optimize/sets.rs) instead, which is much faster.
+
 **How we know that it works.** `py/optimize_reference.py` solves the same problems with IPOPT, Clarabel
 and OSQP, and gets the slopes from CasADi. All 24 plans that the test makes are among those that IPOPT
 finds from 82 first guesses. 9 of them are the best one: like every solver of this kind, it finds a good
 way close to the first guess, and not always the best of all.
 
-**How many iterations?** A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
+The other two are tested with problems whose answers are known. `Optimizer` solves problem 71 of Hock and
+Schittkowski and that of Rosen and Suzuki. `Mhe` is the same as a textbook Kalman filter for a linear
+model, for windows of 2 to 20 readings, and the same as IPOPT for the cart-pendulum. It also gets the gas
+reactor of Haseltine and Rawlings (2005) right, for which an extended Kalman filter ends up with a negative
+pressure.
+
+**How much computing?** (This and the next table are from the first version, which counted iterations. One is
+about 5 of the passes that count now. They were made without feedback.) A pendulum swings up with 3 N, in `f32`, 20 steps of 50 ms, on a rail of ±0.4 m.
 60 random starts each, with a model that is exactly right:
 
 | Iterations per step | Upright after 8 s | Went over the end by more than 2 cm | Furthest |
@@ -102,13 +147,68 @@ instructions for each iteration, and 709 000 for a plan with up to 10 of them. T
 For one every 25 ms, that needs a chip with
 roughly 80 to 150 MHz, at one to two cycles for each instruction. The planner keeps 2.9 KB.
 
+That was without feedback. With gains along the plan and a budget of 50 passes, which is what Surf's demo uses now, a
+plan takes about 885 000 instructions, and finding the state and planning took 1.72 million at most.
+
 It was 18 times as much at first, because `libm` computes the sine of an `f32` in `f64`, and that chip does
 that in software. Models use a sine of our own now.
+
+### Next to something with hard deadlines
+
+A solver takes a while, and nobody knows how long in advance. So nothing with a hard deadline may wait for
+it. Skeg has two promises for that, and [Surf](https://github.com/ChanceCuddeback/Surf) builds on them.
+
+- **`Anytime`: work in small portions.** `Mpc`, `Mhe` and `Optimizer` ask the model for one gradient at a time,
+  whatever the problem is. An iteration of the solver would not do: it needed between 4 and 28 passes
+  through the model. The budget counts passes for the same reason. When time is up, a few more portions
+  give the best answer so far, and it always respects the limits of the inputs.
+- **`Policy`: an answer for the coming moments.** A solver does not hand over a command, but a rule that a fast
+  loop can ask at any time and that costs next to nothing. For `Mpc` that is a `Plan`. It expires.
+
+**A plan needs feedback.** With the inputs alone, a pendulum that already stood upright fell over again
+and again when its sensors were poor: 69 times in 30 runs of 10 s. A small error made the old plan useless
+at its end, and the solver found another good way, once more around. More computing did not help. With
+gains along the plan (`with_feedback`) it never fell, also not if each plan came a whole step late. The gains
+do two things: they hold the course between two plans, and they correct the old plan before the next one
+starts from it.
+
+The gains are computed as if the last step went on for the length of another plan. At first, they were not, so there
+was almost none at the end: nothing seemed to come after it. That went unnoticed until a solver was late, because
+the last steps are what a loop uses then.
+
+### Estimating with it
+
+`Mhe` looks for the most likely explanation of the last few readings. All that it does not know counts in
+standard deviations, so that one step length fits all, and a tolerance of 0.1 means a tenth of a standard
+deviation. What is older than the window becomes one estimate, as in a Kalman filter. The straight lines for
+that go through the best explanation, and not through what it thought at first.
+
+**It does not replace the Kalman filters.** For the cart-pendulum with two encoders, `Ukf` is as good: the
+errors of both were within 15 % of each other. And it is 19 times cheaper. On an emulated Cortex-M4F, `Mhe`
+takes 147 000 instructions for a reading, with a window of 5 and about 25 passes, and `Ukf` takes 7 800. With some wrong readings, a `Ukf` with a
+gate was better at the angle. `Mhe` is for limits, and for bad first guesses.
+
+**20 to 50 passes for each reading are enough** there. With a hundred times as many, the errors were the same
+to 1 %.
+
+### Orientations in the optimizer
+
+`Mpc` and `Mhe` only know vectors. For now, the state can be the step from a fixed orientation. The docs of `optimize`
+say how, and what that costs. To do it properly:
+
+- **The state has to be a family of types.** A model is written for any `Number`, and the solver runs it once with plain
+  numbers and once with numbers that carry a slope. So `Manifold` would need a way to get from one to the
+  other, for instance an associated type.
+- **Slopes of steps.** `Mpc` asks how `next(state)` changes with each element of the state. For an orientation it would
+  have to ask for the step between `next(state.plus(e))` and `next(state)`, at `e = 0`. The formulas for exponential and logarithm
+  divide 0 by 0 right there, and a `Number` has no `if`. They have to be written so that they need none.
+- **What is remembered.** A plan keeps the state before each step, and its gains multiply how far the real one is
+  from that. That becomes `minus`. `Mhe` needs the same for what it knows about the start of its window.
+
+The solver itself would not change. What it varies are inputs and pushes, and these are vectors either way.
 
 ## Later
 
 - A bias for each sensor as part of the filter.
-- Estimation with the same solver: the best explanation of the last few readings (moving horizon
-  estimation).
-- What else OpEn has: limits that are equations, more sets, and problems with parameters from Python.
+- What else OpEn has: writing a problem in Python and getting the Rust code for it.
 - Measurements on a real chip.

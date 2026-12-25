@@ -4,7 +4,7 @@
 //! state evolves, and a [`SensorModel`] per sensor that says what it measures and how noisy it is.
 //!
 //! ```
-//! use skeg::{Either, Elapsed};
+//! use skeg::{Controller, Either, Elapsed};
 //! use skeg::kalman::{Estimate, Kalman, LinearMotion, ScalarSensor};
 //! use skeg::nalgebra::{Matrix2, RowVector2, Vector2};
 //!
@@ -21,12 +21,13 @@
 //!
 //! filter.step(&Either::First(3.0), Elapsed::START);
 //! // 20 ms later.
-//! let estimate = filter.step(&Either::Second(1.0), Elapsed::seconds(0.02)).estimate;
+//! let fused = filter.step(&Either::Second(1.0), Elapsed::seconds(0.02)).expect("a valid time");
+//! let estimate = fused.estimate;
 //! assert!((estimate.mean[0] - 3.02).abs() < 0.01);
 //! assert!(estimate.sigma(1) < 0.051);
 //! ```
 //!
-//! The filter has no clock. You say how much time has passed. `surf::kalman::Kalman` does that for
+//! The filter has no clock. You say how much time has passed. `surf::control::Timed` does that for
 //! you, from the timestamps of its readings.
 //!
 //! # Commands
@@ -67,45 +68,56 @@
 //! level that the timing allows. (This is known as a Schmidt-Kalman filter.) It costs
 //! extra work only for readings that state an error.
 //!
-//! The state is a plain vector. Orientation in 3D does not fit in one. There is
-//! [`AttitudeFilter`](crate::attitude::AttitudeFilter) for that.
+//! # Orientations
+//!
+//! The state is a vector unless you say something else. An orientation is not one, but it can be a state as
+//! well, on its own or together with a vector: implement [`Manifold`] for it. The covariance is then about
+//! the [steps](Manifold::minus) that lead from the estimate to the true state. (This is known as an
+//! error-state or multiplicative Kalman filter.)
+//!
+//! Such models are never linear, so write a [`Motion`] and a [`SensorModel`] of your own.
 
 use nalgebra::{RowSVector, SMatrix, SVector};
 use num_traits::float::FloatCore;
 
 use crate::{
-    Either, Elapsed, Uncertain,
+    Controller, Either, Elapsed, Uncertain,
+    manifold::Manifold,
     real::{Real, real, symmetric},
 };
 
-/// What is known about a state of `N` numbers.
+/// What is known about a state.
+///
+/// `X` is the type of the state, and `N` how many numbers a [step](Manifold) between two states has. For a
+/// vector, that is its size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(
     feature = "serde",
     serde(bound(
-        serialize = "T: nalgebra::Scalar + serde::Serialize",
-        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>"
+        serialize = "T: nalgebra::Scalar + serde::Serialize, X: serde::Serialize",
+        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, X: serde::Deserialize<'de>"
     ))
 )]
-pub struct Estimate<T, const N: usize> {
+pub struct Estimate<T, const N: usize, X = SVector<T, N>> {
     /// The most likely state.
-    pub mean: SVector<T, N>,
-    /// How uncertain it is, and how the errors are related.
+    pub mean: X,
+    /// How uncertain it is, and how the errors are related. An error is the step from the mean to the true
+    /// state.
     pub covariance: SMatrix<T, N, N>,
 }
 
-impl<T: Real, const N: usize> Estimate<T, N> {
+impl<T: Real, const N: usize, X: Manifold<T, N>> Estimate<T, N, X> {
     /// An estimate with a symmetric, positive definite covariance.
     ///
     /// For a starting point, be generous with the uncertainty. Claiming too much
     /// certainty makes the filter ignore good readings, while claiming too little only
     /// costs it a few readings to settle.
-    pub const fn new(mean: SVector<T, N>, covariance: SMatrix<T, N, N>) -> Self {
+    pub const fn new(mean: X, covariance: SMatrix<T, N, N>) -> Self {
         Self { mean, covariance }
     }
 
-    /// The standard deviation of one element.
+    /// The standard deviation of one element, or of one number of the step to the true state.
     ///
     /// # Panics
     ///
@@ -113,7 +125,9 @@ impl<T: Real, const N: usize> Estimate<T, N> {
     pub fn sigma(&self, index: usize) -> T {
         nalgebra::ComplexField::sqrt(self.covariance[(index, index)])
     }
+}
 
+impl<T: Real, const N: usize> Estimate<T, N> {
     /// One element with its uncertainty, ready for a decision.
     ///
     /// # Panics
@@ -139,12 +153,15 @@ impl<T: Real, const N: usize> Estimate<T, N> {
 
 /// How a state changes over a time step. See [`Motion`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Step<T, const N: usize> {
+pub struct Step<T, const N: usize, X = SVector<T, N>> {
     /// The expected new state.
-    pub state: SVector<T, N>,
+    pub state: X,
     /// How the new state responds to small changes in the old one (the Jacobian).
+    ///
+    /// If the state is not a vector: a small step `e` from the old state becomes the step `transition * e`
+    /// from the new one.
     pub transition: SMatrix<T, N, N>,
-    /// Covariance of the randomness that entered during the step.
+    /// Covariance of the randomness that entered during the step. It is about steps from the new state.
     pub noise: SMatrix<T, N, N>,
 }
 
@@ -152,9 +169,9 @@ pub struct Step<T, const N: usize> {
 ///
 /// Use [`LinearMotion`] or [`Actuated`] if you can. Implement this yourself for nonlinear physics,
 /// which makes the filter an extended Kalman filter.
-pub trait Motion<T, const N: usize> {
+pub trait Motion<T, const N: usize, X = SVector<T, N>> {
     /// Moves `state` forward by `dt` seconds.
-    fn step(&self, state: &SVector<T, N>, dt: T) -> Step<T, N>;
+    fn step(&self, state: &X, dt: T) -> Step<T, N, X>;
 }
 
 /// Motion that follows `dx/dt = rates * x + drive + noise`.
@@ -267,7 +284,7 @@ impl<T: Real, const N: usize> Motion<T, N> for LinearMotion<T, N> {
 /// same until you [change](Self::set_command) it, which is what a motor driver does.
 ///
 /// ```
-/// use skeg::Elapsed;
+/// use skeg::{Controller, Elapsed};
 /// use skeg::kalman::{Actuated, Estimate, Kalman, LinearMotion, ScalarSensor};
 /// use skeg::nalgebra::{Matrix2, RowVector2, Vector1, Vector2};
 ///
@@ -346,13 +363,13 @@ pub struct Verdict<T> {
 #[cfg_attr(
     feature = "serde",
     serde(bound(
-        serialize = "T: nalgebra::Scalar + serde::Serialize",
-        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>"
+        serialize = "T: nalgebra::Scalar + serde::Serialize, X: serde::Serialize",
+        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, X: serde::Deserialize<'de>"
     ))
 )]
-pub struct Fused<T, const N: usize> {
+pub struct Fused<T, const N: usize, X = SVector<T, N>> {
     /// The state at the time of the reading.
-    pub estimate: Estimate<T, N>,
+    pub estimate: Estimate<T, N, X>,
     /// How the reading was judged.
     pub verdict: Verdict<T>,
 }
@@ -410,8 +427,8 @@ struct Slip<T, const N: usize> {
 
 /// What is expected just before a reading is used. See [`SensorModel`].
 #[derive(Clone, Copy, Debug)]
-pub struct Prediction<'a, T, const N: usize> {
-    estimate: &'a Estimate<T, N>,
+pub struct Prediction<'a, T, const N: usize, X = SVector<T, N>> {
+    estimate: &'a Estimate<T, N, X>,
     slip: Slip<T, N>,
     gate: Option<T>,
     /// How many elements of the state a reading may change. Those after it keep their value and
@@ -421,15 +438,15 @@ pub struct Prediction<'a, T, const N: usize> {
 
 /// The result of [`Prediction::correct`], for a [`SensorModel`] to return.
 #[derive(Clone, Copy, Debug)]
-pub struct Correction<T, const N: usize> {
-    fused: Fused<T, N>,
+pub struct Correction<T, const N: usize, X = SVector<T, N>> {
+    fused: Fused<T, N, X>,
     /// How the correction changed the state's previous error.
     kept: SMatrix<T, N, N>,
 }
 
-impl<T, const N: usize> Correction<T, N> {
+impl<T, const N: usize, X> Correction<T, N, X> {
     /// The new estimate, and how the reading was judged.
-    pub const fn fused(&self) -> &Fused<T, N> {
+    pub const fn fused(&self) -> &Fused<T, N, X> {
         &self.fused
     }
 }
@@ -439,11 +456,11 @@ fn share<T: Real>() -> T {
     real(1.0 / 3.0)
 }
 
-impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
+impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
     /// For a reading whose timestamp is exact, and that is never rejected as a glitch.
     ///
     /// For filters of your own. [`Kalman`] makes its predictions itself.
-    pub fn on_time(estimate: &'a Estimate<T, N>) -> Self {
+    pub fn on_time(estimate: &'a Estimate<T, N, X>) -> Self {
         Self {
             estimate,
             slip: Slip {
@@ -456,6 +473,8 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
     }
 
     /// Lets the reading change only the first `open` elements of the state.
+    ///
+    /// Do not cut an orientation in two. Its three angles belong together.
     #[must_use]
     pub const fn only(mut self, open: usize) -> Self {
         self.open = open;
@@ -470,7 +489,7 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
     }
 
     /// The expected state. Linearize around this.
-    pub const fn state(&self) -> &SVector<T, N> {
+    pub const fn state(&self) -> &X {
         &self.estimate.mean
     }
 
@@ -486,7 +505,7 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
         jacobian: SMatrix<T, M, N>,
         noise: SMatrix<T, M, M>,
         offset: &mut Offset<T, N>,
-    ) -> Correction<T, N> {
+    ) -> Correction<T, N, X> {
         let Estimate { mean, covariance } = *self.estimate;
         let reject = |surprise| Correction {
             fused: Fused {
@@ -533,9 +552,16 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
         for row in self.open..N {
             gain.row_mut(row).fill(T::zero());
         }
+        let mut kept = SMatrix::<T, N, N>::identity() - gain * jacobian;
+        let step = gain * residual;
+        if !X::FLAT {
+            // Errors are steps from the mean, which moves now. So they have to be seen from there.
+            let seen = mean.transport(&step);
+            gain = seen * gain;
+            kept = seen * kept;
+        }
         // The Joseph form. It costs more than the textbook one, but it is far less
         // sensitive to rounding, which matters with `f32`. It also holds for any gain.
-        let kept = SMatrix::<T, N, N>::identity() - gain * jacobian;
         let pushed = gain * push;
         let tied = kept * offset.0;
         let cross = tied * pushed.transpose();
@@ -548,7 +574,7 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
         Correction {
             fused: Fused {
                 estimate: Estimate {
-                    mean: mean + gain * residual,
+                    mean: mean.plus(&step),
                     covariance: symmetric(covariance),
                 },
                 verdict: Verdict {
@@ -564,9 +590,11 @@ impl<'a, T: Real, const N: usize> Prediction<'a, T, N> {
     }
 }
 
-/// The surprise that `values` Gaussian numbers exceed as rarely as one Gaussian number
-/// exceeds `sigmas` on one side (Wilson and Hilferty's approximation).
-pub(crate) fn limit<T: Real>(sigmas: T, values: usize) -> T {
+/// The surprise that is too much for `values` numbers, to judge readings in a filter of your own.
+///
+/// `values` Gaussian numbers exceed it as rarely as one Gaussian number exceeds `sigmas` on one side
+/// (Wilson and Hilferty's approximation, which is within 3 % for `sigmas` up to 3).
+pub fn limit<T: Real>(sigmas: T, values: usize) -> T {
     let n = real::<T>(values as f64);
     let spread = real::<T>(2.0 / 9.0) / n;
     let root = T::one() - spread + sigmas * nalgebra::ComplexField::sqrt(spread);
@@ -580,7 +608,7 @@ pub(crate) fn limit<T: Real>(sigmas: T, values: usize) -> T {
 /// the residual and the Jacobian, and pass them to [`Prediction::correct`].
 ///
 /// A pair of models handles a pair of sensors, whose readings come as [`Either`]. Nest pairs for more.
-pub trait SensorModel<T, const N: usize> {
+pub trait SensorModel<T, const N: usize, X = SVector<T, N>> {
     /// What the sensor reports.
     type Value;
 
@@ -594,9 +622,9 @@ pub trait SensorModel<T, const N: usize> {
     fn update(
         &self,
         value: &Self::Value,
-        prediction: Prediction<'_, T, N>,
+        prediction: Prediction<'_, T, N, X>,
         shared: &mut Self::Shared,
-    ) -> Correction<T, N>;
+    ) -> Correction<T, N, X>;
 }
 
 /// A sensor that reports one number: a weighted sum of the state, plus noise.
@@ -663,7 +691,11 @@ impl<T: Real, const N: usize, const M: usize> SensorModel<T, N> for LinearSensor
     }
 }
 
-impl<T, const N: usize, A: SensorModel<T, N>, B: SensorModel<T, N>> SensorModel<T, N> for (A, B) {
+impl<T, const N: usize, X, A, B> SensorModel<T, N, X> for (A, B)
+where
+    A: SensorModel<T, N, X>,
+    B: SensorModel<T, N, X>,
+{
     type Value = Either<A::Value, B::Value>;
     type Shared = (A::Shared, B::Shared);
 
@@ -672,9 +704,9 @@ impl<T, const N: usize, A: SensorModel<T, N>, B: SensorModel<T, N>> SensorModel<
     fn update(
         &self,
         value: &Self::Value,
-        prediction: Prediction<'_, T, N>,
+        prediction: Prediction<'_, T, N, X>,
         shared: &mut Self::Shared,
-    ) -> Correction<T, N> {
+    ) -> Correction<T, N, X> {
         // Correcting the state with one sensor also changes how its error relates to the
         // offsets of the others.
         match value {
@@ -693,21 +725,41 @@ impl<T, const N: usize, A: SensorModel<T, N>, B: SensorModel<T, N>> SensorModel<
     }
 }
 
+/// What a [`Kalman`] filter remembers. `S` is what its sensors [share](SensorModel::Shared).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "T: nalgebra::Scalar + serde::Serialize, \
+            S: serde::Serialize, X: serde::Serialize",
+        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, \
+            S: serde::Deserialize<'de>, X: serde::Deserialize<'de>"
+    ))
+)]
+pub struct KalmanState<T, const N: usize, S, X = SVector<T, N>> {
+    pub(crate) estimate: Estimate<T, N, X>,
+    pub(crate) shared: S,
+}
+
 /// A Kalman filter. See the [module docs](self).
 ///
 /// Readings must come in the order in which they were taken.
+///
+/// `P` is the [`Motion`], `S` the [sensors](SensorModel), and `X` the [state](Manifold), a vector of `N`
+/// numbers unless you say something else.
 #[derive(Clone, Copy, Debug)]
-pub struct Kalman<T, const N: usize, P, S: SensorModel<T, N>> {
+pub struct Kalman<T, const N: usize, P, S: SensorModel<T, N, X>, X = SVector<T, N>> {
     motion: P,
     sensors: S,
-    estimate: Estimate<T, N>,
+    estimate: Estimate<T, N, X>,
     shared: S::Shared,
     gate: Option<T>,
 }
 
-impl<T: Real, const N: usize, P, S: SensorModel<T, N>> Kalman<T, N, P, S> {
+impl<T: Real, const N: usize, P, S: SensorModel<T, N, X>, X> Kalman<T, N, P, S, X> {
     /// The estimate after the last reading.
-    pub const fn estimate(&self) -> &Estimate<T, N> {
+    pub const fn estimate(&self) -> &Estimate<T, N, X> {
         &self.estimate
     }
 
@@ -726,18 +778,17 @@ impl<T: Real, const N: usize, P, S: SensorModel<T, N>> Kalman<T, N, P, S> {
     pub const fn shared(&self) -> &S::Shared {
         &self.shared
     }
-
-    /// Goes back to an earlier [`estimate`](Self::estimate) and what was
-    /// [`shared`](Self::shared) then.
-    pub fn restore(&mut self, estimate: Estimate<T, N>, shared: S::Shared) {
-        self.estimate = estimate;
-        self.shared = shared;
-    }
 }
 
-impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N, P, S> {
+impl<T, const N: usize, P, S, X> Kalman<T, N, P, S, X>
+where
+    T: Real,
+    P: Motion<T, N, X>,
+    S: SensorModel<T, N, X>,
+    X: Manifold<T, N>,
+{
     /// `start` is what you know at the time of the first reading.
-    pub fn new(motion: P, sensors: S, start: Estimate<T, N>) -> Self {
+    pub fn new(motion: P, sensors: S, start: Estimate<T, N, X>) -> Self {
         Self {
             motion,
             sensors,
@@ -766,12 +817,12 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
     /// The estimate `dt` seconds after the last reading, without any new one.
     ///
     /// Use it to look ahead, for instance to make up for an actuator's delay.
-    pub fn predict(&self, dt: T) -> Estimate<T, N> {
+    pub fn predict(&self, dt: T) -> Estimate<T, N, X> {
         self.advance(dt).0
     }
 
-    /// Uses a reading, and says what is known at its time.
-    pub fn step(&mut self, value: &S::Value, time: Elapsed<T>) -> Fused<T, N> {
+    /// Uses a reading, and says what is known at its time. The time has to be valid.
+    pub(crate) fn fuse(&mut self, value: &S::Value, time: Elapsed<T>) -> Fused<T, N, X> {
         let (estimate, transition) = self.advance(time.since_last);
         let prediction = Prediction {
             estimate: &estimate,
@@ -786,7 +837,7 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
     }
 
     /// The estimate after `dt` seconds, and how its error follows from the present one.
-    fn advance(&self, dt: T) -> (Estimate<T, N>, SMatrix<T, N, N>) {
+    fn advance(&self, dt: T) -> (Estimate<T, N, X>, SMatrix<T, N, N>) {
         if dt == T::zero() {
             return (self.estimate, SMatrix::identity());
         }
@@ -800,7 +851,7 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
     }
 
     /// How far the state can move during the largest possible timing error, in seconds.
-    fn slip(&self, estimate: &Estimate<T, N>, error: T) -> Slip<T, N> {
+    fn slip(&self, estimate: &Estimate<T, N, X>, error: T) -> Slip<T, N> {
         if error == T::zero() {
             return Slip {
                 shift: SVector::zeros(),
@@ -808,13 +859,50 @@ impl<T: Real, const N: usize, P: Motion<T, N>, S: SensorModel<T, N>> Kalman<T, N
             };
         }
         let step = self.motion.step(&estimate.mean, error);
-        let change = step.transition - SMatrix::identity();
+        let shift = step.state.minus(&estimate.mean);
+        // How an error grows. That it is seen from another state is no change.
+        let change = step.transition - estimate.mean.transport(&shift);
         let unforeseen = change * estimate.covariance * change.transpose() * share::<T>();
         Slip {
-            shift: step.state - estimate.mean,
+            shift,
             // Randomness builds up over half the error on average.
             spread: unforeseen + step.noise * real::<T>(0.5),
         }
+    }
+}
+
+impl<T, const N: usize, P, S, X> Controller for Kalman<T, N, P, S, X>
+where
+    T: Real,
+    P: Motion<T, N, X>,
+    S: SensorModel<T, N, X>,
+    X: Manifold<T, N>,
+{
+    const COUNTS_TIMING: bool = true;
+
+    type Scalar = T;
+    type Input = S::Value;
+    type Output = Fused<T, N, X>;
+    type State = KalmanState<T, N, S::Shared, X>;
+
+    /// Uses a reading, and says what is known at its time.
+    ///
+    /// `None` only if the time makes no sense. A reading that is NaN is not [accepted](Verdict::accepted),
+    /// but the estimate moves on.
+    fn step(&mut self, value: &S::Value, time: Elapsed<T>) -> Option<Fused<T, N, X>> {
+        time.is_valid().then(|| self.fuse(value, time))
+    }
+
+    fn state(&self) -> Self::State {
+        KalmanState {
+            estimate: self.estimate,
+            shared: self.shared,
+        }
+    }
+
+    fn restore(&mut self, state: Self::State) {
+        self.estimate = state.estimate;
+        self.shared = state.shared;
     }
 }
 

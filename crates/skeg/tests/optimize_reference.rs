@@ -3,20 +3,23 @@
 //! right here.
 #![cfg(feature = "nalgebra")]
 
-#[path = "common/cart.rs"]
+#[path = "../examples/cart_pole/model.rs"]
 mod cart;
 
 use std::collections::HashMap;
 
-use cart::SwingUp;
+use cart::{SwingUp, rates};
 use optimization_engine::{constraints as open, core::panoc as open_panoc};
 use skeg::{
     Controller as _, Elapsed,
-    nalgebra::{SMatrix, SVector, Vector4},
+    kalman::Estimate,
+    nalgebra::{Matrix4, SMatrix, SVector, Vector1, Vector2, Vector4},
     optimize::{
-        Mpc, Objective, Panoc, Progress, Shooting, Status,
+        Mhe, Mpc, Number, Objective, Observed, Panoc, Progress, Seen, Shooting, Status,
         sets::{Ball, Range, Set, Shares},
     },
+    real::{Real, real},
+    sim::rk4,
 };
 
 const STEPS: usize = 20;
@@ -84,15 +87,15 @@ fn every_plan_is_one_that_ipopt_finds_as_well() {
         for guess in [guess, -0.3, 1.0, -1.0] {
             let task = task(force, rail);
             let mut mpc = Mpc::<f64, _, 4, 1, STEPS, 2>::new(task, 0.05)
-                .with_iterations(20_000)
+                .with_passes(100_000)
                 .with_tolerance(1e-5)
                 .with_limits(1e-4, 100.0);
             mpc.suggest(Plan::repeat(guess));
             let decision = mpc.step(&from, Elapsed::seconds(0.0)).unwrap();
             let ours = Shooting::<f64, _, 4, STEPS, 2>::new(&task, &from).cost(mpc.inputs());
             println!(
-                "{i} from {guess}: {ours:.6} after {} iterations",
-                decision.iterations
+                "{i} from {guess}: {ours:.6} after {} passes",
+                decision.passes
             );
             assert_eq!(decision.status, Status::Solved, "{decision:?}");
             // Leaving the rail by 0.1 mm saves a bit. Different ways are at least 5 % apart.
@@ -145,7 +148,7 @@ fn compare(name: &str, allowed: impl Set<f64, 8>, same: &impl open::Constraint<f
     solver.start(&problem, SVector::zeros());
     let mut progress = Progress::Running;
     while progress == Progress::Running && solver.iterations() < 2_000 {
-        progress = solver.iterate(&problem);
+        progress = solver.advance(&problem);
     }
     assert_eq!(progress, Progress::Done, "{name}");
     let off = (solver.best() - best).amax();
@@ -201,7 +204,7 @@ fn it_needs_about_as_many_steps_as_open_for_a_swing_up() {
     let plan = Shooting::<f64, _, 4, STEPS, 2>::new(&task, &from);
     let mut solver = Panoc::<f64, 1, STEPS, 8>::new(1e-4);
     solver.start(&plan, Plan::repeat(0.3));
-    while solver.iterate(&plan) == Progress::Running {
+    while solver.advance(&plan) == Progress::Running {
         assert!(solver.iterations() < 5_000);
     }
 
@@ -231,4 +234,76 @@ fn it_needs_about_as_many_steps_as_open_for_a_swing_up() {
     // There can be several good ways. Ours must not be a worse one.
     assert!(ours <= theirs * 1.001, "{ours} and {theirs}");
     assert!(solver.iterations() as usize <= 2 * status.iterations() + 10);
+}
+
+/// The pendulum on a cart, seen by a sensor for the position and one for the angle. Chance adds to the
+/// force and to the turning rate. It cannot go further than the `rail`.
+struct Watched {
+    rail: f64,
+}
+
+impl<S: Real> Observed<S, 4, 1, 2, 2> for Watched {
+    fn next<T: Number<S>>(
+        &self,
+        x: &Vector4<T>,
+        force: &Vector1<S>,
+        push: &Vector4<T>,
+        dt: S,
+    ) -> Vector4<T> {
+        let force = push[0] * T::constant(0.5) + force[0];
+        let mut next = rk4(|x| rates::<S, T>(x, force), x, dt);
+        next[3] += push[1] * T::constant(0.1);
+        next
+    }
+    fn reading<T: Number<S>>(&self, x: &Vector4<T>) -> Vector2<T> {
+        Vector2::new(x[0], x[2])
+    }
+    fn noise(&self) -> Vector2<S> {
+        Vector2::new(real(0.005), real(0.01))
+    }
+    fn excess<T: Number<S>>(&self, x: &Vector4<T>) -> Vector2<T> {
+        let rail = T::constant(self.rail);
+        Vector2::new(x[0] - rail, -x[0] - rail)
+    }
+}
+
+/// Without a mistake, with one wrong reading, and at the end of the rail.
+#[test]
+fn it_explains_readings_in_the_same_way_as_ipopt() {
+    let answers = answers();
+    for i in 0..3 {
+        let get = |what: &str| answers[format!("seen{i}.{what}").as_str()].as_slice();
+        let [is_wrong, rail] = *get("settings") else {
+            panic!("two settings")
+        };
+        let spread = Vector4::new(0.2, 1.0, 0.3, 2.0);
+        let start = Estimate::new(
+            Vector4::new(0.1, 0.0, 0.2, 0.0),
+            Matrix4::from_diagonal(&spread.component_mul(&spread)),
+        );
+        let mut filter = Mhe::<f64, _, 4, 1, 2, 8, 2>::new(Watched { rail }, start)
+            .with_passes(100_000)
+            .with_tolerance(1e-6)
+            .with_limits(1e-8, 1000.0);
+        if is_wrong > 0.0 {
+            filter = filter.with_outliers(2.5);
+        }
+        let mut passes = vec![];
+        for (k, reading) in get("readings").chunks(2).enumerate() {
+            let seen = Seen {
+                input: Vector1::new(get("forces")[k]),
+                reading: Some(Vector2::from_column_slice(reading)),
+            };
+            let time = Elapsed::seconds(if k == 0 { 0.0 } else { 0.05 });
+            let belief = filter.step(&seen, time).unwrap();
+            assert_eq!(belief.status, Status::Solved, "{i} {k}: {belief:?}");
+            passes.push(belief.passes);
+        }
+        println!("{i}: passes {passes:?}");
+        for (ours, theirs) in filter.states().zip(get("states").chunks(4)) {
+            let off = (ours - Vector4::from_column_slice(theirs)).amax();
+            assert!(off < 1e-5, "{i}: {ours} instead of {theirs:?}");
+        }
+        assert_eq!(filter.states().count(), 8);
+    }
 }

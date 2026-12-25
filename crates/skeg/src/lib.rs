@@ -2,8 +2,6 @@
 #![no_std]
 
 #[cfg(feature = "nalgebra")]
-pub mod attitude;
-#[cfg(feature = "nalgebra")]
 pub mod design;
 mod either;
 mod elapsed;
@@ -14,9 +12,9 @@ pub mod filter;
 #[cfg(feature = "nalgebra")]
 pub mod health;
 #[cfg(feature = "nalgebra")]
-pub mod imu;
-#[cfg(feature = "nalgebra")]
 pub mod kalman;
+#[cfg(feature = "nalgebra")]
+pub mod manifold;
 #[cfg(feature = "nalgebra")]
 pub mod optimize;
 pub mod pid;
@@ -35,7 +33,7 @@ pub mod ukf;
 mod uncertain;
 
 pub use either::Either;
-pub use elapsed::{Controller, Elapsed};
+pub use elapsed::{Anytime, Constant, Controller, Elapsed, Policy};
 #[cfg(feature = "nalgebra")]
 pub use nalgebra;
 pub use uncertain::Uncertain;

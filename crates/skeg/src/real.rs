@@ -22,6 +22,6 @@ pub fn symmetric<T: Real, const N: usize>(m: SMatrix<T, N, N>) -> SMatrix<T, N, 
 }
 
 /// Whether there is no NaN and no infinity in it.
-pub(crate) fn all_finite<T: Real, const R: usize, const C: usize>(m: &SMatrix<T, R, C>) -> bool {
+pub fn all_finite<T: Real, const R: usize, const C: usize>(m: &SMatrix<T, R, C>) -> bool {
     m.iter().all(|x| FloatCore::is_finite(*x))
 }

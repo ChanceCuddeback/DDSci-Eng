@@ -5,7 +5,7 @@ mod common;
 
 use common::Rng;
 use skeg::{
-    Elapsed,
+    Controller, Elapsed,
     kalman::{Estimate, Kalman, LinearMotion, LinearSensor},
     nalgebra::{Matrix1, Matrix2, RowVector2, SMatrix, SVector, Vector1, Vector2},
     sim::rk4,
@@ -30,7 +30,7 @@ fn for_straight_lines_it_is_a_kalman_filter() {
     for i in 0..200 {
         let glitch = if i % 50 == 49 { 30.0 } else { 0.0 };
         let reading = Vector1::new(0.2 * rng.normal() + glitch);
-        let fused = exact.step(&reading, Elapsed::seconds(dt));
+        let fused = exact.step(&reading, Elapsed::seconds(dt)).unwrap();
         ukf.predict(|x| transition * x, &drift).unwrap();
         let verdict = ukf.update(&reading, |x| weights * x, &noise).unwrap();
 

@@ -21,11 +21,17 @@
 //! assert!(verdict.accepted);
 //! # Ok::<(), skeg::ukf::NotPositive>(())
 //! ```
+//!
+//! The state can also be something else than a vector, such as an orientation. See
+//! [`manifold`](crate::manifold). The covariance is then about steps from the estimate. The filter tries
+//! points up to `sqrt(N)` standard deviations away, at least `sqrt(3)`, and for an orientation, these have
+//! to be less than half a turn.
 
 use nalgebra::{SMatrix, SVector};
 
 use crate::{
     kalman::{Estimate, Offset, Prediction, Verdict},
+    manifold::Manifold,
     real::{Real, all_finite, real, symmetric},
 };
 
@@ -40,16 +46,18 @@ pub struct NotPositive;
 
 /// An unscented Kalman filter for a state of `N` numbers. See the [module docs](self).
 ///
+/// `X` is the type of the state, which is a vector unless you say something else.
+///
 /// If there is an error, the estimate stays as it was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ukf<T, const N: usize> {
-    estimate: Estimate<T, N>,
+pub struct Ukf<T, const N: usize, X = SVector<T, N>> {
+    estimate: Estimate<T, N, X>,
     gate: Option<T>,
 }
 
-impl<T: Real, const N: usize> Ukf<T, N> {
+impl<T: Real, const N: usize, X: Manifold<T, N>> Ukf<T, N, X> {
     /// `start` is what you know at first. Its uncertainty must not be 0 in any direction.
-    pub const fn new(start: Estimate<T, N>) -> Self {
+    pub const fn new(start: Estimate<T, N, X>) -> Self {
         Self {
             estimate: start,
             gate: None,
@@ -65,28 +73,30 @@ impl<T: Real, const N: usize> Ukf<T, N> {
     }
 
     /// What is known at present.
-    pub const fn estimate(&self) -> &Estimate<T, N> {
+    pub const fn estimate(&self) -> &Estimate<T, N, X> {
         &self.estimate
     }
 
     /// Moves on in time. `motion` gives the new state for an old one, and `noise` is the covariance of
-    /// the randomness that entered meanwhile.
+    /// the randomness that entered meanwhile. It is about steps from the new state.
     ///
     /// # Errors
     ///
     /// If the covariance is not valid, or `motion` gives NaN or infinity.
     pub fn predict(
         &mut self,
-        motion: impl Fn(&SVector<T, N>) -> SVector<T, N>,
+        motion: impl Fn(&X) -> X,
         noise: &SMatrix<T, N, N>,
     ) -> Result<(), NotPositive> {
         let points = self.points()?;
-        let seen = Seen::new(&points, motion, |a, b| a - b);
+        let (center, mut seen) = Seen::new(&points, motion, X::minus);
+        let mean = seen.settle(&center);
         let covariance = symmetric(seen.covariance() + noise);
-        if !(all_finite(&seen.mean) && all_finite(&covariance)) {
+        // The step from a state to itself is 0, unless there is nonsense in it.
+        if !(all_finite(&mean.minus(&mean)) && all_finite(&covariance)) {
             return Err(NotPositive);
         }
-        self.estimate = Estimate::new(seen.mean, covariance);
+        self.estimate = Estimate::new(mean, covariance);
         Ok(())
     }
 
@@ -100,7 +110,7 @@ impl<T: Real, const N: usize> Ukf<T, N> {
     pub fn update<const M: usize>(
         &mut self,
         reading: &SVector<T, M>,
-        sensor: impl Fn(&SVector<T, N>) -> SVector<T, M>,
+        sensor: impl Fn(&X) -> SVector<T, M>,
         noise: &SMatrix<T, M, M>,
     ) -> Result<Verdict<T>, NotPositive> {
         self.update_with(reading, sensor, |a, b| a - b, noise)
@@ -111,18 +121,26 @@ impl<T: Real, const N: usize> Ukf<T, N> {
     /// `difference` gives the first reading minus the second one. For an angle, that has to be the
     /// short way round: 10° from 5° to 355°, and not 350°.
     ///
+    /// For a sensor that measures a whole orientation, use [`update`](Self::update) with
+    /// [steps](Manifold::minus) from a copy of the present mean instead:
+    /// `ukf.update(&reading.minus(&mean), |x| x.minus(&mean), &noise)`.
+    ///
+    /// The noise is then about steps from the mean. If yours is about steps from the reading, use
+    /// `m * noise * m.transpose()`, where `m` is `reading.transport(&mean.minus(&reading))`.
+    ///
     /// # Errors
     ///
     /// The same as for [`update`](Self::update).
     pub fn update_with<const M: usize>(
         &mut self,
         reading: &SVector<T, M>,
-        sensor: impl Fn(&SVector<T, N>) -> SVector<T, M>,
+        sensor: impl Fn(&X) -> SVector<T, M>,
         difference: impl Fn(&SVector<T, M>, &SVector<T, M>) -> SVector<T, M>,
         noise: &SMatrix<T, M, M>,
     ) -> Result<Verdict<T>, NotPositive> {
         let points = self.points()?;
-        let seen = Seen::new(&points, sensor, &difference);
+        let (center, seen) = Seen::new(&points, sensor, &difference);
+        let mean = center + seen.shift;
         // The straight line that fits the points best. What it misses counts as noise.
         let slope = points
             .root
@@ -132,10 +150,10 @@ impl<T: Real, const N: usize> Ukf<T, N> {
             .transpose();
         let straight = slope * self.estimate.covariance * slope.transpose();
         let curve = symmetric(seen.covariance() - straight);
-        if !(all_finite(&seen.mean) && all_finite(&curve) && all_finite(&slope)) {
+        if !(all_finite(&mean) && all_finite(&curve) && all_finite(&slope)) {
             return Err(NotPositive);
         }
-        let residual = difference(reading, &seen.mean);
+        let residual = difference(reading, &mean);
         let prediction = Prediction::on_time(&self.estimate).with_gate(self.gate);
         let correction = prediction.correct(residual, slope, noise + curve, &mut Offset::default());
         let fused = *correction.fused();
@@ -144,7 +162,7 @@ impl<T: Real, const N: usize> Ukf<T, N> {
     }
 
     /// Points around the estimate that have its mean and its covariance.
-    fn points(&self) -> Result<Points<T, N>, NotPositive> {
+    fn points(&self) -> Result<Points<T, N, X>, NotPositive> {
         let root = symmetric(self.estimate.covariance)
             .cholesky()
             .ok_or(NotPositive)?
@@ -164,9 +182,12 @@ impl<T: Real, const N: usize> Ukf<T, N> {
     }
 }
 
+/// How often to look for the mean again if states are not vectors.
+const ROUNDS: usize = 3;
+
 /// The points at which a model is tried.
-struct Points<T, const N: usize> {
-    mean: SVector<T, N>,
+struct Points<T, const N: usize, X> {
+    mean: X,
     /// Its columns are the directions, one standard deviation long.
     root: SMatrix<T, N, N>,
     /// How many standard deviations away the points are.
@@ -177,38 +198,42 @@ struct Points<T, const N: usize> {
 }
 
 /// What a model makes of the points.
-struct Seen<'a, T, const N: usize, const M: usize> {
-    points: &'a Points<T, N>,
-    mean: SVector<T, M>,
+struct Seen<'a, T, const N: usize, const M: usize, X> {
+    points: &'a Points<T, N, X>,
+    /// How far the mean is from what became of the point in the middle.
+    shift: SVector<T, M>,
     /// How far each result is from the mean: the middle, and both sides of each direction.
     middle: SVector<T, M>,
     sides: [[SVector<T, M>; 2]; N],
 }
 
-impl<'a, T: Real, const N: usize, const M: usize> Seen<'a, T, N, M> {
-    fn new(
-        points: &'a Points<T, N>,
-        model: impl Fn(&SVector<T, N>) -> SVector<T, M>,
-        difference: impl Fn(&SVector<T, M>, &SVector<T, M>) -> SVector<T, M>,
-    ) -> Self {
+impl<'a, T, const N: usize, const M: usize, X> Seen<'a, T, N, M, X>
+where
+    T: Real,
+    X: Manifold<T, N>,
+{
+    /// Also gives what became of the point in the middle.
+    fn new<Y>(
+        points: &'a Points<T, N, X>,
+        model: impl Fn(&X) -> Y,
+        difference: impl Fn(&Y, &Y) -> SVector<T, M>,
+    ) -> (Y, Self) {
         let center = model(&points.mean);
         let sides: [[_; 2]; N] = core::array::from_fn(|i| {
             let away = points.root.column(i) * points.reach;
-            [
-                difference(&model(&(points.mean + away)), &center),
-                difference(&model(&(points.mean - away)), &center),
-            ]
+            [away, -away].map(|away| difference(&model(&points.mean.plus(&away)), &center))
         });
         let mut shift = SVector::<T, M>::zeros();
         for side in sides.iter().flatten() {
             shift += side * points.outside;
         }
-        Self {
+        let seen = Self {
             points,
-            mean: center + shift,
+            shift,
             middle: -shift,
             sides: sides.map(|pair| pair.map(|side| side - shift)),
-        }
+        };
+        (center, seen)
     }
 
     fn covariance(&self) -> SMatrix<T, M, M> {
@@ -227,5 +252,32 @@ impl<'a, T: Real, const N: usize, const M: usize> Seen<'a, T, N, M> {
             sum += (plus - minus) * away.transpose() * self.points.outside;
         }
         sum
+    }
+}
+
+impl<T: Real, const N: usize, X: Manifold<T, N>> Seen<'_, T, N, N, X> {
+    /// The mean, for a model whose results are states. From now on, all steps start there.
+    fn settle(&mut self, center: &X) -> X {
+        let mut mean = center.plus(&self.shift);
+        if X::FLAT {
+            return mean;
+        }
+        // The average of steps from one state is only close to the mean. Seen from there, it is much
+        // closer. What is left is below a thousandth of a standard deviation, even if that is 0.5 rad.
+        let results = self
+            .sides
+            .map(|pair| pair.map(|side| center.plus(&(side + self.shift))));
+        for round in 0..=ROUNDS {
+            if round > 0 {
+                let mut shift = self.middle * self.points.middle;
+                for side in self.sides.iter().flatten() {
+                    shift += side * self.points.outside;
+                }
+                mean = mean.plus(&shift);
+            }
+            self.middle = center.minus(&mean);
+            self.sides = results.map(|pair| pair.map(|result| result.minus(&mean)));
+        }
+        mean
     }
 }

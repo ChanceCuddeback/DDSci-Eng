@@ -1,3 +1,5 @@
+use core::{marker::PhantomData, task::Poll};
+
 use num_traits::float::FloatCore;
 
 /// How much time has passed since the last reading.
@@ -32,15 +34,6 @@ impl<T: FloatCore> Elapsed<T> {
     }
 }
 
-/// Whole microseconds. Sums of small steps stay exact in these, but not in `f32`.
-#[cfg(feature = "nalgebra")]
-pub(crate) fn micros<T: FloatCore>(seconds: T) -> u64 {
-    let million = T::from(1_000_000_u32).unwrap_or_else(T::max_value);
-    // Not a number is no time, and what does not fit is forever.
-    let micros = (seconds * million).round().max(T::zero());
-    micros.to_u64().unwrap_or(u64::MAX)
-}
-
 impl Elapsed<f32> {
     /// For the first reading, in single precision.
     pub const START: Self = Self {
@@ -49,11 +42,16 @@ impl Elapsed<f32> {
     };
 }
 
-/// Turns a measurement into a command, again and again.
+/// Turns a measurement into a command, or into a better estimate, again and again.
 ///
-/// This is what [`Pid`](crate::pid::Pid) and the others have in common, so that a middleware can run
-/// any of them. `surf::control::Timed` does.
+/// This is what [`Pid`](crate::pid::Pid), [`Kalman`](crate::kalman::Kalman) and the others have in common, so
+/// that a middleware can run any of them. `surf::control::Timed` does.
 pub trait Controller {
+    /// Whether the output already allows for [`Elapsed::give_or_take`].
+    ///
+    /// An estimate with an honest uncertainty does. Whoever uses it must not count the same error again.
+    const COUNTS_TIMING: bool = false;
+
     /// What it computes with, such as `f32`.
     type Scalar;
     /// What it needs to know each time.
@@ -76,20 +74,90 @@ pub trait Controller {
     fn restore(&mut self, state: Self::State);
 }
 
-#[cfg(all(test, feature = "nalgebra"))]
-mod tests {
-    use super::micros;
+/// A [`Controller`] that takes its time, in small portions.
+///
+/// Such as a solver that plans ahead. Something that must never be late runs next to it, either because it
+/// can interrupt this, or because this lets it have a turn between two portions.
+///
+/// [`step`](Controller::step) does all portions at once.
+///
+/// # What an implementation has to promise
+///
+/// - Each call of [`advance`](Self::advance) does a limited amount of work, whatever the input is. So
+///   you can measure how long one takes at most.
+/// - After [`wrap_up`](Self::wrap_up), only a few more calls are needed, and they still give an answer that
+///   can be used, although it may not be the best one.
+pub trait Anytime: Controller {
+    /// Begins to work on an input. It forgets another one that is not finished.
+    ///
+    /// `false` if the input or the time makes no sense. Nothing is remembered then.
+    fn begin(&mut self, input: &Self::Input, time: Elapsed<Self::Scalar>) -> bool;
 
-    #[test]
-    fn whole_microseconds_survive_single_precision() {
-        for n in 0..=1_000_000_u32 {
-            assert_eq!(micros(n as f32 / 1e6), u64::from(n));
+    /// Does a bit more. Ready with `None` if the input turns out to make no sense, or if nothing has
+    /// [begun](Self::begin). Then nothing is remembered.
+    fn advance(&mut self) -> Poll<Option<Self::Output>>;
+
+    /// Stops looking for something better, because time is up. Go on with [`advance`](Self::advance)
+    /// until it is ready.
+    fn wrap_up(&mut self);
+
+    /// Does all the rest at once.
+    fn finish(&mut self) -> Option<Self::Output> {
+        loop {
+            // It ends, because every implementation limits its work.
+            if let Poll::Ready(output) = self.advance() {
+                return output;
+            }
         }
     }
+}
 
-    #[test]
-    fn what_is_no_time_is_zero_and_what_does_not_fit_is_forever() {
-        assert_eq!([-1.0, f32::NAN].map(micros), [0, 0]);
-        assert_eq!([f32::MAX, f32::INFINITY].map(micros), [u64::MAX; 2]);
+/// Tells what to do at any moment, and takes next to no time for that.
+///
+/// It is what a slow computation hands over to a fast loop: not one command, but a rule for the coming
+/// moments. A [plan](crate::optimize::Plan) is one, and so is a
+/// [state feedback](crate::feedback::StateFeedback). It never changes, so that both sides can have a copy.
+pub trait Policy {
+    /// What it computes with, such as `f32`.
+    type Scalar;
+    /// What it has to know.
+    type State;
+    /// What to do.
+    type Command;
+
+    /// What to do in this state, `age` seconds after the moment that the policy was made for.
+    ///
+    /// `None` if it is too old to say, or if the state makes no sense. This always takes about the same
+    /// time.
+    fn command(&self, state: &Self::State, age: Self::Scalar) -> Option<Self::Command>;
+}
+
+/// Does the same all the time, such as nothing.
+///
+/// As the last resort when everything else has expired, make sure that it is safe in every state. For
+/// many machines, no force is not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Constant<T, X, C> {
+    command: C,
+    state: PhantomData<fn(&X) -> T>,
+}
+
+impl<T, X, C> Constant<T, X, C> {
+    /// Always this command.
+    pub const fn new(command: C) -> Self {
+        Self {
+            command,
+            state: PhantomData,
+        }
+    }
+}
+
+impl<T, X, C: Clone> Policy for Constant<T, X, C> {
+    type Scalar = T;
+    type State = X;
+    type Command = C;
+
+    fn command(&self, _: &X, _: T) -> Option<C> {
+        Some(self.command.clone())
     }
 }
