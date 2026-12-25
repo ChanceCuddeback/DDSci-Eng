@@ -4,6 +4,7 @@
 //! number, so that `f32` is enough where the covariance itself would need `f64`.
 
 use nalgebra::{ComplexField, SMatrix, SVector};
+use num_traits::float::FloatCore;
 
 use crate::real::{Real, real};
 
@@ -52,8 +53,15 @@ pub(crate) fn sum<T: Real, const N: usize, const K: usize>(
             rest += b[(i, k)] * b[(i, k)];
         }
         let first = a[(i, i)];
-        // A column can change its sign. A positive diagonal makes the root unique.
-        if rest == T::zero() {
+        // So little changes nothing but the last digit. And its square may be too small for the numbers, so that dividing by
+        // it would give infinity.
+        let rounding = T::epsilon() * T::epsilon();
+        let smallest = <T as FloatCore>::min_positive_value() / T::epsilon();
+        if rest <= first * first * rounding || rest <= smallest {
+            for k in i + 1..N {
+                a[(i, k)] = T::zero();
+            }
+            // A column can change its sign. A positive diagonal makes the root unique.
             if first < T::zero() {
                 for r in i..N {
                     a[(r, i)] = -a[(r, i)];
@@ -165,6 +173,23 @@ mod tests {
                 assert!((l * l.transpose() - expected).norm() < 1e-12, "{l}");
                 assert_eq!(l, l.lower_triangle());
                 assert!(l.diagonal().iter().all(|x| *x >= 0.0));
+            }
+        }
+    }
+
+    #[test]
+    fn numbers_of_any_size_are_fine() {
+        // In `f32`, the squares of the small ones are 0 or almost.
+        for small in [1e-3, 1e-7, 1e-12, 1e-18, 1e-20, 1e-22, 1e-30, 1e-40] {
+            for start in [0.0, small, 1e-3, 2.0] {
+                let a = Matrix3::from_diagonal_element(start) + A.cast::<f32>() * small;
+                let b = Matrix3x2::new(1.0, 2.0, -1.0, 0.5, 3.0, 1.0) * small;
+                let l = sum(a, b);
+                let (a, b, l) = (a.cast::<f64>(), b.cast::<f64>(), l.cast::<f64>());
+                let expected = a * a.transpose() + b * b.transpose();
+                let off = (l * l.transpose() - expected).norm();
+                // What is below 1e-15 may be lost.
+                assert!(off <= 1e-6 * expected.norm() + 1e-29, "{small} {start} {l}");
             }
         }
     }
