@@ -84,6 +84,7 @@ use crate::{
     Controller, Either, Elapsed, Uncertain,
     manifold::Manifold,
     real::{Real, real, symmetric},
+    root,
 };
 
 /// What is known about a state.
@@ -148,6 +149,65 @@ impl<T: Real, const N: usize> Estimate<T, N> {
             value: weights.dot(&self.mean.transpose()),
             sigma: nalgebra::ComplexField::sqrt(FloatCore::max(variance, T::zero())),
         }
+    }
+}
+
+/// An [`Estimate`] that also knows the square root of its covariance.
+///
+/// If one thing is known a thousand times better than another, their variances differ by a million. `f32` cannot hold
+/// both in the same matrix for long: rounding errors add up until the filter is wrong and sure of it. The root only
+/// differs by a thousand. So a filter that runs for more than a few steps has to keep this and not the `Estimate`.
+/// [`Kalman`] does. (This is known as a square-root filter.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "T: nalgebra::Scalar + serde::Serialize, X: serde::Serialize",
+        deserialize = "T: nalgebra::Scalar + serde::Deserialize<'de>, X: serde::Deserialize<'de>"
+    ))
+)]
+#[doc(alias = "square root")]
+pub struct RootEstimate<T, const N: usize, X = SVector<T, N>> {
+    estimate: Estimate<T, N, X>,
+    /// Lower triangular. `root * root'` is the covariance.
+    root: SMatrix<T, N, N>,
+}
+
+impl<T: Real, const N: usize, X: Copy> RootEstimate<T, N, X> {
+    /// The covariance may be 0 in some directions. That means that these are exactly known.
+    pub fn new(estimate: Estimate<T, N, X>) -> Self {
+        Self {
+            root: root::root(&estimate.covariance),
+            estimate,
+        }
+    }
+
+    pub(crate) fn from_root(mean: X, root: SMatrix<T, N, N>) -> Self {
+        Self {
+            estimate: Estimate {
+                mean,
+                covariance: root * root.transpose(),
+            },
+            root,
+        }
+    }
+
+    /// The estimate itself.
+    pub const fn estimate(&self) -> &Estimate<T, N, X> {
+        &self.estimate
+    }
+
+    /// A lower triangular matrix. Times its transpose, it is the covariance.
+    pub const fn root(&self) -> &SMatrix<T, N, N> {
+        &self.root
+    }
+
+    /// What is known after a [`Step`] of the state.
+    #[must_use]
+    pub fn moved(&self, step: &Step<T, N, X>) -> Self {
+        let root = root::sum(step.transition * self.root, root::root(&step.noise));
+        Self::from_root(step.state, root)
     }
 }
 
@@ -429,6 +489,7 @@ struct Slip<T, const N: usize> {
 #[derive(Clone, Copy, Debug)]
 pub struct Prediction<'a, T, const N: usize, X = SVector<T, N>> {
     estimate: &'a Estimate<T, N, X>,
+    root: SMatrix<T, N, N>,
     slip: Slip<T, N>,
     gate: Option<T>,
     /// How many elements of the state a reading may change. Those after it keep their value and
@@ -440,6 +501,7 @@ pub struct Prediction<'a, T, const N: usize, X = SVector<T, N>> {
 #[derive(Clone, Copy, Debug)]
 pub struct Correction<T, const N: usize, X = SVector<T, N>> {
     fused: Fused<T, N, X>,
+    root: SMatrix<T, N, N>,
     /// How the correction changed the state's previous error.
     kept: SMatrix<T, N, N>,
 }
@@ -451,6 +513,16 @@ impl<T, const N: usize, X> Correction<T, N, X> {
     }
 }
 
+impl<T: Copy, const N: usize, X: Copy> Correction<T, N, X> {
+    /// The new estimate with its [root](RootEstimate), for a filter of your own that goes on with it.
+    pub const fn known(&self) -> RootEstimate<T, N, X> {
+        RootEstimate {
+            estimate: self.fused.estimate,
+            root: self.root,
+        }
+    }
+}
+
 /// The variance of an unknown share between -1 and 1 of the stated timing error.
 fn share<T: Real>() -> T {
     real(1.0 / 3.0)
@@ -459,10 +531,21 @@ fn share<T: Real>() -> T {
 impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
     /// For a reading whose timestamp is exact, and that is never rejected as a glitch.
     ///
-    /// For filters of your own. [`Kalman`] makes its predictions itself.
+    /// For a single correction. If your filter goes on from there, use [`from_root`](Self::from_root), or `f32` may
+    /// not be precise enough. [`Kalman`] makes its predictions itself.
     pub fn on_time(estimate: &'a Estimate<T, N, X>) -> Self {
+        Self::exact(estimate, root::root(&estimate.covariance))
+    }
+
+    /// Like [`on_time`](Self::on_time), for filters of your own that keep the [root](Correction::known).
+    pub fn from_root(known: &'a RootEstimate<T, N, X>) -> Self {
+        Self::exact(&known.estimate, known.root)
+    }
+
+    fn exact(estimate: &'a Estimate<T, N, X>, root: SMatrix<T, N, N>) -> Self {
         Self {
             estimate,
+            root,
             slip: Slip {
                 shift: SVector::zeros(),
                 spread: SMatrix::zeros(),
@@ -506,7 +589,7 @@ impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
         noise: SMatrix<T, M, M>,
         offset: &mut Offset<T, N>,
     ) -> Correction<T, N, X> {
-        let Estimate { mean, covariance } = *self.estimate;
+        let mean = self.estimate.mean;
         let reject = |surprise| Correction {
             fused: Fused {
                 estimate: *self.estimate,
@@ -518,6 +601,7 @@ impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
                     values: M,
                 },
             },
+            root: self.root,
             kept: SMatrix::identity(),
         };
 
@@ -525,9 +609,12 @@ impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
         // timing error is unknown, never changes and is never estimated.
         let push = jacobian * self.slip.shift;
         let noise = noise + jacobian * self.slip.spread * jacobian.transpose();
-        let shared = jacobian * covariance + push * offset.0.transpose();
-        let expected = shared * jacobian.transpose()
-            + (jacobian * offset.0 + push * share::<T>()) * push.transpose()
+        let seen = jacobian * self.root;
+        let shared = seen * self.root.transpose() + push * offset.0.transpose();
+        let tied = jacobian * offset.0;
+        let expected = seen * seen.transpose()
+            + push * tied.transpose()
+            + (tied + push * share::<T>()) * push.transpose()
             + noise;
         // Fails if the noise or the covariance is not a valid one, or contains NaN.
         let Some(expected) = symmetric(expected).cholesky() else {
@@ -553,29 +640,36 @@ impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
             gain.row_mut(row).fill(T::zero());
         }
         let mut kept = SMatrix::<T, N, N>::identity() - gain * jacobian;
+        // The same as `kept * root`. But that one rounds the same way each time, and in the long run, what was never
+        // measured would seem to become known.
+        let mut root = self.root - gain * seen;
         let step = gain * residual;
         if !X::FLAT {
             // Errors are steps from the mean, which moves now. So they have to be seen from there.
-            let seen = mean.transport(&step);
-            gain = seen * gain;
-            kept = seen * kept;
+            let transport = mean.transport(&step);
+            gain = transport * gain;
+            kept = transport * kept;
+            root = transport * root;
         }
-        // The Joseph form. It costs more than the textbook one, but it is far less
-        // sensitive to rounding, which matters with `f32`. It also holds for any gain.
+        // The new error is `kept * error - gain * noise - pushed * share`. Each of them gets into the root on its own, and
+        // nothing is ever subtracted from a variance. (This is the Joseph form, for roots.) It holds for any gain.
+        let noisy = gain * root::root(&noise);
         let pushed = gain * push;
         let tied = kept * offset.0;
-        let cross = tied * pushed.transpose();
-        let covariance = kept * covariance * kept.transpose()
-            + gain * noise * gain.transpose()
-            + pushed * pushed.transpose() * share::<T>()
-            - cross
-            - cross.transpose();
+        if push != SVector::<T, M>::zeros() {
+            // The error has a part that comes with the share, and one that does not.
+            let part = root::solve(&self.root, offset.0);
+            root -= pushed * part.transpose();
+            let alone = FloatCore::max(share::<T>() - part.norm_squared(), T::zero());
+            root = root::sum(root, pushed * nalgebra::ComplexField::sqrt(alone));
+        }
+        let root = root::sum(root, noisy);
         offset.0 = tied - pushed * share::<T>();
         Correction {
             fused: Fused {
                 estimate: Estimate {
                     mean: mean.plus(&step),
-                    covariance: symmetric(covariance),
+                    covariance: root * root.transpose(),
                 },
                 verdict: Verdict {
                     sensor: 0,
@@ -585,6 +679,7 @@ impl<'a, T: Real, const N: usize, X: Manifold<T, N>> Prediction<'a, T, N, X> {
                     values: M,
                 },
             },
+            root,
             kept,
         }
     }
@@ -738,7 +833,7 @@ where
     ))
 )]
 pub struct KalmanState<T, const N: usize, S, X = SVector<T, N>> {
-    pub(crate) estimate: Estimate<T, N, X>,
+    pub(crate) known: RootEstimate<T, N, X>,
     pub(crate) shared: S,
 }
 
@@ -752,7 +847,7 @@ pub struct KalmanState<T, const N: usize, S, X = SVector<T, N>> {
 pub struct Kalman<T, const N: usize, P, S: SensorModel<T, N, X>, X = SVector<T, N>> {
     motion: P,
     sensors: S,
-    estimate: Estimate<T, N, X>,
+    known: RootEstimate<T, N, X>,
     shared: S::Shared,
     gate: Option<T>,
 }
@@ -760,7 +855,7 @@ pub struct Kalman<T, const N: usize, P, S: SensorModel<T, N, X>, X = SVector<T, 
 impl<T: Real, const N: usize, P, S: SensorModel<T, N, X>, X> Kalman<T, N, P, S, X> {
     /// The estimate after the last reading.
     pub const fn estimate(&self) -> &Estimate<T, N, X> {
-        &self.estimate
+        &self.known.estimate
     }
 
     /// The motion model.
@@ -792,7 +887,7 @@ where
         Self {
             motion,
             sensors,
-            estimate: start,
+            known: RootEstimate::new(start),
             shared: S::Shared::default(),
             gate: None,
         }
@@ -818,51 +913,48 @@ where
     ///
     /// Use it to look ahead, for instance to make up for an actuator's delay.
     pub fn predict(&self, dt: T) -> Estimate<T, N, X> {
-        self.advance(dt).0
+        self.advance(dt).0.estimate
     }
 
     /// Uses a reading, and says what is known at its time. The time has to be valid.
     pub(crate) fn fuse(&mut self, value: &S::Value, time: Elapsed<T>) -> Fused<T, N, X> {
-        let (estimate, transition) = self.advance(time.since_last);
+        let (known, transition) = self.advance(time.since_last);
         let prediction = Prediction {
-            estimate: &estimate,
-            slip: self.slip(&estimate, time.give_or_take),
+            estimate: &known.estimate,
+            root: known.root,
+            slip: self.slip(&known, time.give_or_take),
             gate: self.gate,
             open: N,
         };
         self.shared.transform(&transition);
         let correction = self.sensors.update(value, prediction, &mut self.shared);
-        self.estimate = correction.fused.estimate;
+        self.known = correction.known();
         correction.fused
     }
 
     /// The estimate after `dt` seconds, and how its error follows from the present one.
-    fn advance(&self, dt: T) -> (Estimate<T, N, X>, SMatrix<T, N, N>) {
+    fn advance(&self, dt: T) -> (RootEstimate<T, N, X>, SMatrix<T, N, N>) {
         if dt == T::zero() {
-            return (self.estimate, SMatrix::identity());
+            return (self.known, SMatrix::identity());
         }
-        let step = self.motion.step(&self.estimate.mean, dt);
-        let moved = step.transition * self.estimate.covariance * step.transition.transpose();
-        let estimate = Estimate {
-            mean: step.state,
-            covariance: symmetric(moved + step.noise),
-        };
-        (estimate, step.transition)
+        let step = self.motion.step(&self.known.estimate.mean, dt);
+        (self.known.moved(&step), step.transition)
     }
 
     /// How far the state can move during the largest possible timing error, in seconds.
-    fn slip(&self, estimate: &Estimate<T, N, X>, error: T) -> Slip<T, N> {
+    fn slip(&self, known: &RootEstimate<T, N, X>, error: T) -> Slip<T, N> {
         if error == T::zero() {
             return Slip {
                 shift: SVector::zeros(),
                 spread: SMatrix::zeros(),
             };
         }
-        let step = self.motion.step(&estimate.mean, error);
-        let shift = step.state.minus(&estimate.mean);
+        let mean = &known.estimate.mean;
+        let step = self.motion.step(mean, error);
+        let shift = step.state.minus(mean);
         // How an error grows. That it is seen from another state is no change.
-        let change = step.transition - estimate.mean.transport(&shift);
-        let unforeseen = change * estimate.covariance * change.transpose() * share::<T>();
+        let change = (step.transition - mean.transport(&shift)) * known.root;
+        let unforeseen = change * change.transpose() * share::<T>();
         Slip {
             shift,
             // Randomness builds up over half the error on average.
@@ -895,13 +987,13 @@ where
 
     fn state(&self) -> Self::State {
         KalmanState {
-            estimate: self.estimate,
+            known: self.known,
             shared: self.shared,
         }
     }
 
     fn restore(&mut self, state: Self::State) {
-        self.estimate = state.estimate;
+        self.known = state.known;
         self.shared = state.shared;
     }
 }

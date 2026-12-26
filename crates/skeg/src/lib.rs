@@ -22,6 +22,8 @@ pub mod pid;
 pub mod polynomial;
 #[cfg(feature = "nalgebra")]
 pub mod real;
+#[cfg(feature = "nalgebra")]
+mod root;
 #[cfg(all(feature = "nalgebra", feature = "postcard-schema"))]
 mod schema;
 #[cfg(feature = "nalgebra")]

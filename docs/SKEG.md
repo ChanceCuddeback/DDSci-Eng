@@ -34,6 +34,11 @@ designs over.
 - **No clock.** `skeg` gets the elapsed time as a number. Surf turns timestamps into it.
 - **Design in `f64`, run in `f32`.** Measured on the cart-pendulum: gains designed in `f32` were mostly
   within 3 %, and once almost 6 times too large. The same loop ran well in `f32` with a gain from `f64`.
+- **Filters carry the square root of the covariance** (since 0.1.1). If one thing is known a thousand times better than another, their
+  variances differ by a million, and `f32` cannot hold both in one matrix for long. In 0.1.0, a filter for how a device is turned lost track of up
+  within 2 minutes in 18 of 20 tilted positions, and was sure of itself. Nothing showed its heading, which grew very uncertain. Now none does.
+  Two details matter: `root - gain * (jacobian * root)` and not `(1 - gain * jacobian) * root`, which always rounds down, and no
+  variance is ever subtracted from another. Filters save their root as well, so states that were saved by 0.1.0 cannot be read.
 - **Sampled designs only.** The continuous LQR of `skeg-lab` is unstable for the cart-pendulum at 10 Hz
   with a low cost for the force. `skeg::design` works on sampled systems, so that cannot happen.
 - **The Riccati equation without large matrices.** Rust cannot express "twice the size of the state" as

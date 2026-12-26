@@ -9,7 +9,9 @@ use skeg::{
         Correction, Estimate, Fused, Kalman, LinearMotion, LinearSensor, Motion, Offset,
         Prediction, ScalarSensor, SensorModel, Step,
     },
-    nalgebra::{Matrix1, Matrix2, RowVector1, RowVector2, SMatrix, Vector1, Vector2},
+    nalgebra::{
+        Matrix1, Matrix2, RowVector1, RowVector2, SMatrix, SVector, Vector1, Vector2, Vector3,
+    },
     real::{Real, real},
 };
 
@@ -624,5 +626,53 @@ fn the_limit_for_a_surprise_is_that_of_the_chi_squared_distribution() {
     ] {
         let limit: f64 = skeg::kalman::limit(sigmas, values);
         assert!((limit / expected - 1.0).abs() < 0.03, "{limit} {expected}");
+    }
+}
+
+/// Three numbers that all wander. One combination of them is never measured, and does not line up with any of them, as when
+/// a device lies at a tilt and nothing shows its heading. Returns what is known of the measured direction and of the other.
+fn far_apart<T: Real + Into<f64>>() -> ([f64; 2], f64) {
+    // At right angles to each other.
+    let hidden = Vector3::new(2.0, 3.0, 6.0) / 7.0;
+    let seen = SMatrix::<f64, 2, 3>::new(3.0, -6.0, 2.0, 6.0, 2.0, -3.0) / 7.0;
+    let wander = LinearMotion::new(
+        SMatrix::zeros(),
+        SMatrix::<T, 3, 3>::identity() * real::<T>(1e-8),
+    );
+    let noise = SMatrix::<T, 2, 2>::identity() * real::<T>(0.05 * 0.05);
+    let start = Estimate::new(
+        SVector::zeros(),
+        SMatrix::<T, 3, 3>::identity() * real::<T>(4.0),
+    );
+    let sensor = LinearSensor::<T, 3, 2>::new(seen.map(real), noise);
+    let mut filter = Kalman::new(wander, sensor, start);
+    let time = Elapsed::seconds(real(0.005));
+    let mut rng = Rng::new(9);
+    // Eight minutes at 200 Hz. In truth, nothing moves.
+    for _ in 0..100_000 {
+        let reading = Vector2::from_fn(|_, _| real(rng.normal() * 0.05));
+        filter.step(&reading, time).unwrap();
+    }
+    let Estimate { mean, covariance } = *filter.estimate();
+    let known = seen * mean.map(Into::into);
+    let unknown = hidden.dot(&(covariance.map(Into::into) * hidden));
+    ([known[0], known[1]], unknown.sqrt())
+}
+
+#[test]
+fn single_precision_is_enough_next_to_something_unknown() {
+    // With a noise `r` of a reading and `q` between two of them, the variance settles where `p * p = q * (p + r)`.
+    let (q, r) = (1e-8 * 0.005, 0.05_f64.powi(2));
+    let sigma = (q / 2.0 + (q * q / 4.0 + q * r).sqrt()).sqrt();
+    assert!(sigma < 1e-3);
+    let (exact, _) = far_apart::<f64>();
+    let (rounded, unknown) = far_apart::<f32>();
+    assert!((unknown - 2.0).abs() < 0.01, "{unknown}");
+    for (exact, rounded) in exact.into_iter().zip(rounded) {
+        assert!(exact.abs() < 4.0 * sigma, "{exact} {sigma}");
+        assert!(
+            (exact - rounded).abs() < 0.3 * sigma,
+            "{exact} {rounded} {sigma}"
+        );
     }
 }

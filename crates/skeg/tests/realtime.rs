@@ -528,7 +528,8 @@ fn no_portion_of_an_estimate_is_longer_than_a_gradient() {
                 break belief.expect("a valid reading");
             }
         };
-        assert!(belief.passes <= 301, "{belief:?}");
+        // The last gradient may begin at 299, and counts as three.
+        assert!(belief.passes <= 302, "{belief:?}");
         assert!(belief.state.iter().all(|x| x.is_finite()));
     }
 }

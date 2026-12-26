@@ -1278,7 +1278,7 @@ dependencies = [
 
 [[package]]
 name = "ch01-svd"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "ch02-fourier"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1300,7 +1300,7 @@ dependencies = [
 
 [[package]]
 name = "ch03-sparsity"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1311,7 +1311,7 @@ dependencies = [
 
 [[package]]
 name = "ch04-regression"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1322,7 +1322,7 @@ dependencies = [
 
 [[package]]
 name = "ch05-classify"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "ch06-nn"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "skeg-lab",
@@ -1342,7 +1342,7 @@ dependencies = [
 
 [[package]]
 name = "ch07-dynamics"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "skeg-lab",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "ch08-cartpole-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "egui",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "ch08-control"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1374,7 +1374,7 @@ dependencies = [
 
 [[package]]
 name = "ch08-pole-zero-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "egui",
@@ -1384,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "ch09-balanced"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1395,7 +1395,7 @@ dependencies = [
 
 [[package]]
 name = "ch10-data-driven-control"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -1406,7 +1406,7 @@ dependencies = [
 
 [[package]]
 name = "ch11-rl"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "burn",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "ch11-rom"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "skeg-lab",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "ch12-interp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rand 0.10.5",
@@ -7393,7 +7393,7 @@ checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skeg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "defmt",
  "heapless",
@@ -7408,7 +7408,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "skeg",
  "skeg-lab-classify",
@@ -7429,7 +7429,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-classify"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "rand 0.10.5",
@@ -7438,7 +7438,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-control"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "faer",
@@ -7447,7 +7447,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "faer",
@@ -7458,7 +7458,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-decomp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "rand 0.10.5",
@@ -7468,7 +7468,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-dynamics"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "skeg-lab-core",
@@ -7476,7 +7476,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-examples"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "npyz 0.9.1",
@@ -7485,7 +7485,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-interp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "skeg-lab-core",
@@ -7494,7 +7494,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-mlc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "rand 0.10.5",
@@ -7504,7 +7504,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-nn"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "skeg-lab-core",
@@ -7512,7 +7512,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-plot"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "plotters",
  "skeg-lab-core",
@@ -7521,7 +7521,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-regression"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "rand 0.10.5",
@@ -7531,7 +7531,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-rl"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rand 0.10.5",
  "skeg-lab-control",
@@ -7541,7 +7541,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-rom"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "skeg-lab-core",
@@ -7551,7 +7551,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-sparse"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "rand 0.10.5",
@@ -7562,7 +7562,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-spectral"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "num-complex",
@@ -7573,7 +7573,7 @@ dependencies = [
 
 [[package]]
 name = "skeg-lab-sysid"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "rand 0.10.5",
