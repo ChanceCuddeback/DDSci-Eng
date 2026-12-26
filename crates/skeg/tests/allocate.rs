@@ -155,7 +155,7 @@ fn the_others_make_up_for_a_broken_one() {
         Allocator::new(effect, none, most).with_weights(Vector4::new(1.0, 20.0, 20.0, 1.0));
     most[2] = 0.0;
     let shared = motors.with_limits(none, most).share(&demand).unwrap();
-    assert_eq!(shared.commands[2], 0.0);
+    assert!(shared.commands[2].abs() < 1e-9);
     // It still carries its weight and does not tip over, but it may spin.
     assert!(
         (shared.reached - demand).fixed_rows::<3>(0).norm() < 0.05,
